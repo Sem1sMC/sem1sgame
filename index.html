@@ -6,7 +6,6 @@
 <title>Sem1s Games — Windows XP</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230058e6'/%3E%3Ctext x='16' y='23' font-family='Tahoma' font-size='18' font-weight='900' text-anchor='middle' fill='%23fff'%3ES%3C/text%3E%3C/svg%3E">
 <style>
-/* [Стили остаются прежними, они не менялись] */
 *{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none}
 html,body{height:100%;overflow:hidden}
 body{font-family:Tahoma,'Segoe UI',Verdana,sans-serif;font-size:11px;color:#000;height:100vh;width:100vw;overflow:hidden;background:#245edb}
@@ -153,7 +152,6 @@ details summary:hover{color:#f7a11a}
 @keyframes blink{from{opacity:.7}to{opacity:1}}
 @keyframes winPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 
-/* Стили для игр (босс, колесо, дуэль и т.д.) остались без изменений, они не относятся к теме */
 .boss-stage{background:linear-gradient(180deg,#2a0a0a,#1a0505);border:2px solid #5a1a1a;padding:12px;border-radius:2px;color:#fff;position:relative;overflow:hidden}
 .boss-name{font-size:14px;font-weight:700;color:#ff6666;text-align:center;margin-bottom:4px;text-shadow:0 0 8px rgba(255,60,60,.6)}
 .boss-hp-bar{height:22px;background:#2a0000;border:1px solid #5a1a1a;border-radius:2px;overflow:hidden;position:relative;margin-bottom:8px}
@@ -607,7 +605,7 @@ details summary:hover{color:#f7a11a}
   <div class="xp-sm-footer"><button data-sm="shutdown">⏻ Завершение</button></div>
 </div>
 
-<!-- МОДАЛКА TWITCH (ОБНОВЛЕНА) -->
+<!-- МОДАЛКА TWITCH (СОХРАНЕНИЕ) -->
 <div class="xp-modal-bg main-ui" id="twitchModal">
   <div class="xp-dialog" style="width:420px">
     <div class="xp-titlebar"><div class="tb-icon">🟣</div><span class="tb-text">Подключение к Twitch</span><button class="tb-close" onclick="closeTwitchModal()">✕</button></div>
@@ -857,9 +855,854 @@ function addChatMessage({user, color, text, system, kind}){
 }
 function sysChat(text, kind){ addChatMessage({text, system:true, kind}); say(text); }
 
-/* [ОСТАЛЬНОЙ КОД ИГР ОСТАЕТСЯ БЕЗ ИЗМЕНЕНИЙ] */
-/* ... (Код игр, рендер иконок, настройки и обработчики событий) ... */
+const gameSettings = {
+  roulette: { spinDur: 1800 }, slots: { cooldown: 3000 }, wheel: { spinDur: 3500 },
+  boss: { maxHp: 500, cooldown: 1500, maxDmg: 35 }, giveaway: { duration: 60 },
+  music: { battleDur: 60 }, quiz: { onlyCustom: false }, reaction: { maxDelay: 5 },
+  guessnum: { max: 1000 }, teams: { n: 2 },
+};
+Object.keys(gameSettings).forEach(k => {
+  try { const saved = JSON.parse(localStorage.getItem('sem1s_gset_' + k) || '{}'); Object.assign(gameSettings[k], saved); } catch(e) {}
+});
+function saveGameSettings(key){ localStorage.setItem('sem1s_gset_' + key, JSON.stringify(gameSettings[key])); }
 
+const games = {
+  roulette: { players:new Map(), winner:null, spinning:false },
+  slots: { recent:[], cd: new Map() },
+  wheel: { players:new Map(), angle:0, spinning:false },
+  boss: { hp:500, damage:new Map(), defeated:false, cd:new Map() },
+  duel: { sideA:new Set(), sideB:new Set(), winner:null },
+  dice: { recent:[], cd:new Map() },
+  coin: { recent:[], cd:new Map() },
+  giveaway: { entries:new Map(), winner:null, running:false, endsAt:null, timer:null },
+  quiz: { current:null, score: new Map() },
+  poll: { options:[], votes:new Map(), running:false },
+  music: { tracks: [], battle: null, votes: new Map(), running: false, timer: null },
+  hangman: { word:'', guessed:new Set(), wrong:new Set(), errors:0, active:false, winner:null },
+  wordchain: { active:false, lastWord:'', lastLetter:'', history:[], players:new Map(), used:new Set() },
+  reaction: { state:'idle', startAt:0, winner:null, results:[] },
+  guessnum: { target:0, active:false, attempts:[], winner:null },
+  anagram: { word:'', scrambled:'', active:false, winner:null, attempts:[] },
+  teams: { members:new Map(), teams:[], running:false },
+  emoji: { counts:new Map(), running:false, timer:null },
+};
+
+let customQuiz = [];
+try { customQuiz = JSON.parse(localStorage.getItem('sem1s_quiz') || '[]'); } catch(e) {}
+function saveQuiz(){ localStorage.setItem('sem1s_quiz', JSON.stringify(customQuiz)); }
+
+const DEFAULT_QUIZ = [
+  { q:'Столица Франции?', a:'париж' }, { q:'Сколько планет в Солнечной системе?', a:'8' },
+  { q:'Кто написал «Войну и мир»?', a:'толстой' }, { q:'Самый большой океан?', a:'тихий' },
+  { q:'Сколько сторон у шестиугольника?', a:'6' }, { q:'Газ, преобладающий в атмосфере Земли?', a:'азот' },
+];
+function getQuizPool(){ return gameSettings.quiz.onlyCustom ? customQuiz : [...DEFAULT_QUIZ, ...customQuiz]; }
+
+const openWindows = new Map();
+let zCounter = 500;
+function bringToFront(el){ el.style.zIndex = ++zCounter; }
+function openWin(id){
+  const w = document.getElementById(id); if (!w) return;
+  if (openWindows.has(id)) { const st = openWindows.get(id); if (st.minimized) restoreWin(id); else bringToFront(w); return; }
+  w.classList.add('show'); openWindows.set(id, { el:w, minimized:false });
+  bringToFront(w); renderTasks(); audio.windowOpen();
+}
+function closeWin(id){ const w = document.getElementById(id); if (!w) return; w.classList.remove('show'); openWindows.delete(id); renderTasks(); audio.windowClose(); }
+function minimizeWin(id){ const st = openWindows.get(id); if (!st) return; st.el.classList.remove('show'); st.minimized = true; renderTasks(); audio.windowClose(); }
+function restoreWin(id){ const st = openWindows.get(id); if (!st) return; st.el.classList.add('show'); st.minimized = false; bringToFront(st.el); renderTasks(); audio.windowOpen(); }
+
+function makeDraggable(win){
+  const tb = win.querySelector('.xp-titlebar'); if (!tb) return;
+  tb.addEventListener('mousedown', e => {
+    if (e.target.closest('button')) return; if (e.button !== 0) return;
+    e.preventDefault(); bringToFront(win);
+    const rect = win.getBoundingClientRect();
+    win.style.left = rect.left + 'px'; win.style.top = rect.top + 'px'; win.style.right = 'auto'; win.style.bottom = 'auto';
+    const startX = e.clientX, startY = e.clientY, origX = rect.left, origY = rect.top;
+    function onMove(ev){
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      win.style.left = Math.max(-200, Math.min(window.innerWidth - 100, origX + dx)) + 'px';
+      win.style.top = Math.max(0, Math.min(window.innerHeight - 80, origY + dy)) + 'px';
+    }
+    function onUp(){ document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+    document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+  });
+}
+
+function renderTasks(){
+  if (isOverlayMode) return;
+  const tasks = $('#tasks'); const items = [];
+  if (twitch.connected) items.push({ id:'chat', icon:'💬', text:'#' + twitch.channel });
+  openWindows.forEach((st, id) => {
+    const app = APPS.find(a => a.windowId === id);
+    let icon = '📁', text = 'Окно';
+    if (app) { icon = app.icon; text = app.name; }
+    else if (id === 'win-folder') { icon='📁'; text='Все игры'; }
+    else if (id === 'win-settings') { icon='⚙️'; text='Свойства'; }
+    else if (id === 'win-hof') { icon='🏆'; text='Доска почёта'; }
+    else if (id === 'win-obs') { icon='📺'; text='OBS'; }
+    if (st.minimized) text = '— ' + text;
+    items.push({ id, icon, text, minimized: st.minimized });
+  });
+  tasks.innerHTML = items.map(it => `<div class="xp-task ${it.minimized?'min':''}" data-task="${it.id}">${it.icon} ${esc(it.text)}</div>`).join('');
+  $$('.xp-task', tasks).forEach(el => {
+    el.addEventListener('click', () => {
+      const id = el.dataset.task;
+      if (id === 'chat') { document.body.classList.toggle('chat-open'); audio.click(); }
+      else if (openWindows.has(id)) { const st = openWindows.get(id); if (st.minimized) restoreWin(id); else { bringToFront(st.el); audio.click(); } }
+    });
+  });
+}
+
+const APPS = [
+  { id:'obs', name:'OBS Уведомления', icon:'📺', windowId:'win-obs' },
+  { id:'roulette', name:'Рулетка', icon:'🎲', windowId:'win-roulette' },
+  { id:'slots', name:'Слоты', icon:'🎰', windowId:'win-slots' },
+  { id:'wheel', name:'Колесо', icon:'🎡', windowId:'win-wheel' },
+  { id:'boss', name:'Босс', icon:'👹', windowId:'win-boss' },
+  { id:'duel', name:'Дуэль', icon:'⚔️', windowId:'win-duel' },
+  { id:'giveaway', name:'Розыгрыш', icon:'🎁', windowId:'win-giveaway' },
+  { id:'music', name:'Музыка', icon:'🎵', windowId:'win-music' },
+  { id:'quiz', name:'Викторина', icon:'❓', windowId:'win-quiz' },
+  { id:'hangman', name:'Виселица', icon:'🪢', windowId:'win-hangman' },
+  { id:'wordchain', name:'Словесная цепь', icon:'🔗', windowId:'win-wordchain' },
+  { id:'reaction', name:'Реакция', icon:'⚡', windowId:'win-reaction' },
+  { id:'guessnum', name:'Угадай число', icon:'🎯', windowId:'win-guessnum' },
+  { id:'anagram', name:'Анаграмма', icon:'🔤', windowId:'win-anagram' },
+  { id:'teams', name:'Команды', icon:'👥', windowId:'win-teams' },
+  { id:'emoji', name:'Эмодзи', icon:'😀', windowId:'win-emoji' },
+  { id:'dice', name:'Кубик', icon:'🎲', windowId:'win-dice' },
+  { id:'coin', name:'Монетка', icon:'🪙', windowId:'win-coin' },
+  { id:'poll', name:'Голосование', icon:'📊', windowId:'win-poll' },
+  { id:'leaderboard', name:'Топ чата', icon:'📈', windowId:'win-leaderboard' },
+  { id:'hof', name:'Доска почёта', icon:'🏆', windowId:'win-hof', special:true },
+  { id:'support', name:'Поддержать', icon:'💜', special:true },
+];
+const GAME_IDS = APPS.filter(a => a.windowId && !a.special).map(a => a.id);
+
+function handleCommand(user, text){
+  const t = text.trim(); const lower = t.toLowerCase();
+  if (!lower) return;
+  const trackM = t.match(/^!трек\s+(.+)$/i); if (trackM) { addMusicTrack(user, trackM[1].trim()); return; }
+  const hmLetter = t.match(/^!буква\s+(\S+)$/i); if (hmLetter) { hangmanLetter(user, hmLetter[1]); return; }
+  const hmWord = t.match(/^!слово\s+(\S+)$/i); if (hmWord) { hangmanWord(user, hmWord[1]); return; }
+  const wcWord = t.match(/^!слово\s+(\S+)$/i); if (wcWord && games.wordchain.active) { wordchainTry(user, wcWord[1]); return; }
+  const anAns = t.match(/^!ответ\s+(\S+)$/i); if (anAns) { anagramTry(user, anAns[1]); return; }
+  if (['!го','!go','!г'].includes(lower) && games.reaction.state === 'go') { reactionHit(user); return; }
+  const gnM = t.match(/^!угадай\s+(\d+)$/i); if (gnM) { guessTry(user, parseInt(gnM[1],10)); return; }
+  const emM = t.match(/^!эмодзи\s+(\S+)$/i); if (emM && games.emoji.running) { emojiAdd(user, emM[1]); return; }
+  if (['!рулетка','!spin','!roulette'].includes(lower)) { addRoulette(user); return; }
+  if (['!слоты','!slots'].includes(lower)) { playSlots(user); return; }
+  if (['!колесо','!wheel'].includes(lower)) { addWheel(user); return; }
+  if (['!атака','!attack','!hit'].includes(lower)) { bossAttack(user); return; }
+  if (['!кубик','!dice','!roll'].includes(lower)) { rollDice(user); return; }
+  if (['!монетка','!coin','!flip'].includes(lower)) { flipCoin(user); return; }
+  if (['!участвую','!join'].includes(lower)) {
+    if (games.giveaway.running) { joinGiveaway(user); return; }
+    if (games.teams.running) { teamsJoin(user); return; }
+    teamsJoin(user); return;
+  }
+  const vote = lower.match(/^!(\d+)$/);
+  if (vote) {
+    const idx = parseInt(vote[1],10);
+    if (!games.duel.winner) handleDuelVote(user, idx);
+    if (games.poll.running) handlePollVote(user, idx - 1);
+    if (games.music.running) handleMusicVote(user, idx - 1);
+    return;
+  }
+  if (games.quiz.current && !games.quiz.current.solved) { if (lower === games.quiz.current.answer.toLowerCase()) solveQuiz(user); }
+}
+function onCD(user, key, ms){ const k = user+'|'+key, now = Date.now(); const last = games[key].cd.get(k) || 0; if (now - last < ms) return true; games[key].cd.set(k, now); return false; }
+
+function addRoulette(user){
+  if (games.roulette.spinning || games.roulette.players.has(user)) return;
+  games.roulette.players.set(user, Date.now()); updateRouletteUI(); sysChat(`🎲 ${user} в рулетке`, 'sys'); audio.tick();
+}
+function spinRoulette(){
+  if (games.roulette.spinning) return;
+  const players = [...games.roulette.players.keys()];
+  if (!players.length) { toast('Нет участников'); audio.error(); return; }
+  games.roulette.spinning = true;
+  const el = $('#rwResult'); el.className = 'gw-result spinning';
+  const dur = gameSettings.roulette.spinDur, start = Date.now(); let lastTick = 0; audio.spin();
+  function tickSpin(){
+    const elapsed = Date.now() - start;
+    el.textContent = '🎲 ' + players[Math.floor(Math.random()*players.length)];
+    if (elapsed - lastTick > 80) { audio.play(900+Math.random()*200,0.02,'square',0,0.1); lastTick = elapsed; }
+    if (elapsed < dur) requestAnimationFrame(tickSpin);
+    else {
+      const w = players[Math.floor(Math.random()*players.length)];
+      games.roulette.winner = w; games.roulette.spinning = false;
+      el.className = 'gw-result winner'; el.textContent = '🏆 ' + w;
+      sysChat(`🏆 Победитель: ${w}`, 'win'); audio.win();
+      floatText(window.innerWidth/2, window.innerHeight/2, '🏆 ' + w, '#ffaa00');
+      obsSend('Победитель!', w, '🏆', 10);
+    }
+  }
+  requestAnimationFrame(tickSpin);
+}
+function updateRouletteUI(){
+  const players = [...games.roulette.players.keys()];
+  $('#rwCount').textContent = players.length;
+  $('#rwList').innerHTML = players.length ? players.map((p,i) => `<div class="gw-list-item"><span class="name">${i+1}. ${esc(p)}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+  updateBadges();
+}
+
+const SLOT_SYM = ['🍒','🍋','🍊','🍇','⭐','💎','7️⃣'];
+function playSlots(user){
+  if (onCD(user, 'slots', gameSettings.slots.cooldown)) return;
+  const reelsEl = $('#slReels').children;
+  const reels = [0,1,2].map(() => SLOT_SYM[Math.floor(Math.random()*SLOT_SYM.length)]);
+  [...reelsEl].forEach(el => el.classList.add('spinning')); audio.spin();
+  let ticks = 0;
+  const iv = setInterval(() => {
+    [...reelsEl].forEach(el => el.textContent = SLOT_SYM[Math.floor(Math.random()*SLOT_SYM.length)]);
+    if (++ticks % 3 === 0) audio.play(900+Math.random()*200,0.02,'square',0,0.1);
+    if (ticks >= 15) {
+      clearInterval(iv); [...reelsEl].forEach((el,i) => { el.classList.remove('spinning'); el.textContent = reels[i]; });
+      const win = reels[0]===reels[1] && reels[1]===reels[2];
+      games.slots.recent.unshift({ user, reels, win }); games.slots.recent = games.slots.recent.slice(0,20);
+      updateSlotsUI(); sysChat(`${win?'🎉':'🎰'} ${user}: ${reels.join(' | ')}${win?' — ДЖЕКПОТ!':''}`, win?'win':'sys');
+      if (win) { audio.jackpot(); obsSend('ДЖЕКПОТ!', user + ' сорвал куш!', '🎰', 5); } else audio.play(600,0.1);
+    }
+  }, 70);
+}
+function updateSlotsUI(){
+  $('#slList').innerHTML = games.slots.recent.length ? games.slots.recent.map(r => `<div class="gw-list-item"><span class="name">${esc(r.user)}</span><span style="font-size:14px">${r.reels.join(' ')}${r.win?' <b style="color:#d95a00">JACKPOT</b>':''}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+}
+
+function addWheel(user){
+  if (games.wheel.spinning || games.wheel.players.has(user)) return;
+  games.wheel.players.set(user, Date.now()); updateWheelPlayers(); drawWheel(); sysChat(`🎡 ${user} на колесе`, 'sys'); audio.tick();
+}
+function updateWheelPlayers(){
+  const players = [...games.wheel.players.keys()];
+  $('#whPlayers').innerHTML = players.length ? players.map(p => `<span style="padding:1px 4px;background:#e8eef7;border:1px solid #7c95b8;margin:1px;border-radius:2px;display:inline-block">${esc(p)}</span>`).join('') : '—';
+}
+const WHEEL_COLORS = ['#e74c3c','#3498db','#f39c12','#9b59b6','#2ecc71','#e67e22','#1abc9c','#d35400','#c0392b','#8e44ad','#27ae60','#2980b9'];
+function drawWheel(){
+  const c = $('#wheelCanvas'), ctx = c.getContext('2d');
+  const players = [...games.wheel.players.keys()]; const cx = c.width/2, cy = c.height/2, r = Math.min(cx,cy) - 8;
+  ctx.clearRect(0,0,c.width,c.height); ctx.save(); ctx.translate(cx,cy); ctx.rotate(games.wheel.angle); ctx.translate(-cx,-cy);
+  ctx.beginPath(); ctx.arc(cx,cy+3,r+4,0,Math.PI*2); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,r+4,0,Math.PI*2); ctx.fillStyle = '#5a4a20'; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx,cy,r+2,0,Math.PI*2); ctx.fillStyle = '#ffd76a'; ctx.fill();
+  if (!players.length) {
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = '#888'; ctx.font = 'bold 14px Tahoma'; ctx.textAlign='center'; ctx.fillText('Пусто', cx, cy+5); ctx.restore(); return;
+  }
+  const slice = Math.PI*2 / players.length;
+  players.forEach((p, i) => {
+    const a1 = i*slice, a2 = a1+slice;
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,a1,a2); ctx.closePath();
+    const grad = ctx.createRadialGradient(cx,cy,10,cx,cy,r);
+    grad.addColorStop(0, WHEEL_COLORS[i % WHEEL_COLORS.length]);
+    grad.addColorStop(1, shade(WHEEL_COLORS[i % WHEEL_COLORS.length], -30));
+    ctx.fillStyle = grad; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(a1 + slice/2);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Tahoma';
+    ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 2;
+    const label = p.length > 12 ? p.slice(0,11)+'…' : p;
+    ctx.fillText(label, r-10, 4); ctx.restore();
+  });
+  ctx.restore();
+}
+function shade(hex, pct){
+  const n = parseInt(hex.slice(1),16);
+  const r = Math.max(0,Math.min(255,((n>>16)&255)+pct));
+  const g = Math.max(0,Math.min(255,((n>>8)&255)+pct));
+  const b = Math.max(0,Math.min(255,(n&255)+pct));
+  return '#' + ((1<<24)|(r<<16)|(g<<8)|b).toString(16).slice(1);
+}
+function spinWheel(){
+  if (games.wheel.spinning) return;
+  const players = [...games.wheel.players.keys()]; if (!players.length) { toast('Нет участников'); audio.error(); return; }
+  games.wheel.spinning = true; const el = $('#whResult'); el.className = 'gw-result spinning'; el.textContent = 'Крутим…'; audio.spin();
+  const total = Math.PI*2*6 + Math.random()*Math.PI*2; const start = games.wheel.angle, startT = performance.now(); const dur = gameSettings.wheel.spinDur; let lastTick = 0;
+  function anim(now){
+    const p = Math.min(1, (now-startT)/dur); const ease = 1 - Math.pow(1-p, 3);
+    games.wheel.angle = start + total*ease; drawWheel();
+    if (now-lastTick > 100 && p < 0.9) { audio.play(900+Math.random()*200,0.02,'square',0,0.1); lastTick = now; }
+    if (p < 1) requestAnimationFrame(anim);
+    else {
+      games.wheel.spinning = false;
+      const norm = ((-games.wheel.angle - Math.PI/2) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+      const slice = Math.PI*2 / players.length; const idx = Math.floor(norm / slice);
+      const winner = players[idx % players.length];
+      el.className = 'gw-result winner'; el.textContent = '🏆 ' + winner; sysChat(`🏆 Победитель: ${winner}`, 'win'); audio.win();
+      obsSend('Колесо!', winner, '🎡', 10);
+    }
+  }
+  requestAnimationFrame(anim);
+}
+
+const BOSS_NAMES = ['🐲 Дракон Пустоты','👹 Огр-разрушитель','👾 Космический жук','💀 Скелет-король','🤖 Мега-робот','🦑 Кракен'];
+function bossAttack(user){
+  if (games.boss.defeated || onCD(user,'boss',gameSettings.boss.cooldown)) return;
+  const dmg = Math.floor(Math.random() * gameSettings.boss.maxDmg) + 3;
+  games.boss.hp = Math.max(0, games.boss.hp - dmg); games.boss.damage.set(user, (games.boss.damage.get(user)||0) + dmg);
+  const face = $('#bossFace'), rect = face.getBoundingClientRect();
+  floatText(rect.left+rect.width/2, rect.top+rect.height/2, '-'+dmg, '#ff4444');
+  face.classList.add('hit'); setTimeout(() => face.classList.remove('hit'), 150);
+  audio.hit(); updateBossUI(); sysChat(`⚔️ ${user} нанёс ${dmg} урона!`, 'sys');
+  if (games.boss.hp <= 0) {
+    games.boss.defeated = true; const top = [...games.boss.damage.entries()].sort((a,b)=>b[1]-a[1])[0];
+    sysChat(`🏆 Босс повержен! Топ: ${top[0]} (${top[1]})`, 'win'); audio.bossDefeat(); confettiBurst();
+    obsSend('Победа!', 'Босс повержен!', '🏆', 10);
+  }
+}
+function updateBossUI(){
+  const b = games.boss; const pct = (b.hp / gameSettings.boss.maxHp) * 100; const fill = $('#bossHpFill');
+  fill.style.width = pct + '%'; fill.className = 'boss-hp-fill' + (pct<20?' critical':pct<50?' low':'');
+  $('#bossHpText').textContent = `${b.hp} / ${gameSettings.boss.maxHp}`;
+  $('#bossDmg').textContent = [...b.damage.values()].reduce((a,c)=>a+c,0);
+  const top = [...b.damage.entries()].sort((x,y)=>y[1]-x[1])[0];
+  $('#bossTop').textContent = top ? top[0] : '—';
+  const list = [...b.damage.entries()].sort((a,c)=>c[1]-a[1]).slice(0,10);
+  $('#bossList').innerHTML = list.length ? list.map(([u,d],i) => `<div class="gw-list-item"><span class="name">${i+1}. ${esc(u)}</span><span class="meta">${d}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+}
+function newBoss(){
+  games.boss = { hp: gameSettings.boss.maxHp, damage: new Map(), defeated: false, cd: new Map() };
+  $('#bossName').textContent = BOSS_NAMES[Math.floor(Math.random()*BOSS_NAMES.length)];
+  updateBossUI(); audio.play(523,0.1); audio.play(659,0.15,'sine',0.1);
+}
+
+function handleDuelVote(user, side){
+  if (games.duel.winner) return;
+  if (side === 1 && !games.duel.sideB.has(user)) { games.duel.sideA.add(user); games.duel.sideB.delete(user); audio.tick(); }
+  if (side === 2 && !games.duel.sideA.has(user)) { games.duel.sideB.add(user); games.duel.sideA.delete(user); audio.tick(); }
+  updateDuelUI();
+}
+function startDuel(){
+  games.duel.winner = null; $('#duelWinner').style.display = 'none';
+  const a = games.duel.sideA.size, b = games.duel.sideB.size;
+  if (a === 0 && b === 0) { toast('Пока никто не выбрал'); audio.error(); return; }
+  const winner = (a * (0.5+Math.random())) >= (b * (0.5+Math.random())) ? 'A' : 'B';
+  games.duel.winner = winner; const nameA = $('#duelNameA').textContent, nameB = $('#duelNameB').textContent;
+  const el = $('#duelWinner'); el.style.display = 'block';
+  el.textContent = '🏆 Победила сторона ' + (winner==='A' ? '1: ' + nameA : '2: ' + nameB);
+  sysChat(`⚔️ Победила сторона ${winner==='A'?'1':'2'}!`, 'win'); audio.win();
+  obsSend('Дуэль!', 'Победила сторона ' + (winner==='A'?'1':'2'), '⚔️', 10);
+}
+function updateDuelUI(){ $('#duelCountA').textContent = games.duel.sideA.size; $('#duelCountB').textContent = games.duel.sideB.size; }
+function resetDuel(){ games.duel.sideA.clear(); games.duel.sideB.clear(); games.duel.winner = null; $('#duelWinner').style.display = 'none'; updateDuelUI(); }
+
+function rollDice(user){
+  if (onCD(user, 'dice', 2000)) return;
+  const roll = Math.floor(Math.random()*100)+1;
+  games.dice.recent.unshift({ user, roll }); games.dice.recent = games.dice.recent.slice(0,20);
+  updateDiceUI(); sysChat(`🎲 ${user} выбросил ${roll}`); audio.dice();
+}
+function updateDiceUI(){
+  $('#dcList').innerHTML = games.dice.recent.length ? games.dice.recent.map(r => `<div class="gw-list-item"><span class="name">${esc(r.user)}</span><b style="color:#003c9e">${r.roll}</b></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+}
+function flipCoin(user){
+  if (onCD(user, 'coin', 2000)) return;
+  const res = Math.random() < 0.5 ? 'Орёл' : 'Решка';
+  games.coin.recent.unshift({ user, res }); games.coin.recent = games.coin.recent.slice(0,20);
+  updateCoinUI(); sysChat(`🪙 ${user}: ${res}`, 'sys'); audio.coin();
+}
+function updateCoinUI(){
+  $('#cnList').innerHTML = games.coin.recent.length ? games.coin.recent.map(r => `<div class="gw-list-item"><span class="name">${esc(r.user)}</span><b style="color:${r.res==='Орёл'?'#d95a00':'#003c9e'}">${r.res}</b></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+}
+
+function joinGiveaway(user){
+  if (!games.giveaway.running || games.giveaway.entries.has(user)) return;
+  games.giveaway.entries.set(user, Date.now()); updateGiveawayUI(); sysChat(`🎁 ${user} участвует`, 'sys'); audio.tick();
+}
+function startGiveaway(){
+  const dur = gameSettings.giveaway.duration;
+  games.giveaway.entries.clear(); games.giveaway.winner = null; games.giveaway.running = true; games.giveaway.endsAt = Date.now() + dur*1000;
+  updateGiveawayUI(); sysChat(`🎁 Розыгрыш! ${dur} сек. !участвую`, 'sys'); audio.play(659,0.1); audio.play(784,0.15,'sine',0.1);
+  obsSend('Розыгрыш!', 'Пишите !участвую', '🎁', dur);
+  if (games.giveaway.timer) clearInterval(games.giveaway.timer);
+  games.giveaway.timer = setInterval(() => {
+    const left = Math.max(0, Math.ceil((games.giveaway.endsAt - Date.now())/1000));
+    $('#gvTimer').textContent = left + 'с';
+    if (left <= 3 && left > 0) audio.play(800,0.05,'square',0,0.15);
+    if (left <= 0) { clearInterval(games.giveaway.timer); drawGiveaway(); }
+  }, 1000);
+}
+function drawGiveaway(){
+  if (games.giveaway.timer) clearInterval(games.giveaway.timer);
+  if (!games.giveaway.entries.size) { toast('Нет участников'); audio.error(); games.giveaway.running = false; updateGiveawayUI(); return; }
+  const players = [...games.giveaway.entries.keys()];
+  games.giveaway.winner = players[Math.floor(Math.random()*players.length)];
+  games.giveaway.running = false;
+  $('#gvResult').className = 'gw-result winner'; $('#gvResult').textContent = '🏆 ' + games.giveaway.winner;
+  updateGiveawayUI(); sysChat(`🏆 Победитель: ${games.giveaway.winner}`, 'win'); audio.win(); confettiBurst();
+  obsSend('Победитель!', games.giveaway.winner, '🏆', 10);
+}
+function updateGiveawayUI(){
+  $('#gvCount').textContent = games.giveaway.entries.size;
+  const players = [...games.giveaway.entries.keys()];
+  $('#gvList').innerHTML = players.length ? players.map((p,i) => `<div class="gw-list-item"><span class="name">${i+1}. ${esc(p)}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+  updateBadges();
+}
+
+function nextQuiz(){
+  if (games.quiz.current && !games.quiz.current.solved) sysChat(`❓ Пропущен: ${games.quiz.current.q}`);
+  const pool = getQuizPool(); if (!pool.length) { toast('Нет вопросов'); audio.error(); return; }
+  let q, tries = 0; do { q = pool[Math.floor(Math.random()*pool.length)]; tries++; } while (games.quiz.current && q.q === games.quiz.current.q && tries < 20);
+  games.quiz.current = { ...q, solved:false };
+  const el = $('#qzQuestion'); el.className = 'gw-result'; el.textContent = q.q;
+  sysChat(`❓ Вопрос: ${q.q}`, 'sys'); audio.play(880,0.1); audio.play(1100,0.12,'sine',0.1);
+  obsSend('Викторина!', 'Первый правильный ответ в чате', '❓', 20);
+}
+function solveQuiz(user){
+  if (!games.quiz.current || games.quiz.current.solved) return;
+  games.quiz.current.solved = true; games.quiz.score.set(user, (games.quiz.score.get(user)||0) + 1);
+  const el = $('#qzQuestion'); el.className = 'gw-result winner'; el.textContent = '✅ ' + user + ': ' + games.quiz.current.answer;
+  updateQuizScore(); sysChat(`✅ ${user} ответил верно!`, 'win'); audio.ding();
+}
+function updateQuizScore(){
+  const list = [...games.quiz.score.entries()].sort((a,b)=>b[1]-a[1]);
+  $('#qzScore').innerHTML = list.length ? list.map(([u,s]) => `<div class="gw-list-item"><span class="name">${esc(u)}</span><b>${s}</b></div>`).join('') : '<div class="gw-list-empty">Нет ответов</div>';
+}
+function renderCustomQuiz(){
+  const list = $('#qzCustomList'); if (!list) return;
+  if (!customQuiz.length) { list.innerHTML = '<div style="color:#888;font-size:10.5px;padding:4px">Своих вопросов нет</div>'; return; }
+  list.innerHTML = customQuiz.map((item, i) => `<div class="qz-custom-item"><span><b>${esc(item.q)}</b> → <i>${esc(item.a)}</i></span><button data-del-q="${i}">×</button></div>`).join('');
+  $$('[data-del-q]', list).forEach(b => b.addEventListener('click', () => { customQuiz.splice(parseInt(b.dataset.delQ,10),1); saveQuiz(); renderCustomQuiz(); }));
+}
+
+function startPoll(){
+  const raw = $('#plOptions').value.trim(); if (!raw) { toast('Введите варианты'); audio.error(); return; }
+  games.poll.options = raw.split(',').map(s=>s.trim()).filter(Boolean);
+  if (games.poll.options.length < 2) { toast('Минимум 2 варианта'); audio.error(); return; }
+  games.poll.votes.clear(); games.poll.running = true; updatePollUI();
+  sysChat(`📊 Голосование: ${games.poll.options.map((o,i)=>`${i+1}) ${o}`).join(' ')}`, 'sys'); audio.play(700,0.1); audio.play(900,0.1,'sine',0.1);
+}
+function handlePollVote(user, idx){
+  if (idx < 0 || idx >= games.poll.options.length) return;
+  games.poll.votes.set(user, idx); updatePollUI(); audio.tick();
+}
+function updatePollUI(){
+  if (!games.poll.options.length) { $('#plResults').innerHTML = '<div class="gw-list-empty">Введите варианты</div>'; return; }
+  const counts = games.poll.options.map(()=>0); games.poll.votes.forEach(v => counts[v]++);
+  const total = counts.reduce((a,b)=>a+b,0) || 1;
+  $('#plResults').innerHTML = games.poll.options.map((opt,i) => {
+    const pct = Math.round(counts[i]/total*100);
+    return `<div class="poll-opt"><div class="bar" style="width:${pct}%"></div><div class="row"><span>${i+1}) ${esc(opt)}</span><span class="pct">${pct}% (${counts[i]})</span></div></div>`;
+  }).join('');
+}
+function resetPoll(){ games.poll.options = []; games.poll.votes.clear(); games.poll.running = false; updatePollUI(); }
+
+function parseYouTubeId(url){ const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/); return m ? m[1] : null; }
+function addMusicTrack(user, url){
+  if (games.music.running) return; const id = parseYouTubeId(url);
+  if (!id) { sysChat(`🎵 ${user}: ссылка не распознана`, 'sys'); return; }
+  if (games.music.tracks.find(t => t.id === id)) { sysChat(`🎵 ${user}: уже добавлен`, 'sys'); return; }
+  games.music.tracks.push({ id, user, votes: 0 }); updateMusicList(); sysChat(`🎵 ${user} добавил трек #${games.music.tracks.length}`, 'sys'); audio.tick();
+}
+function updateMusicList(){
+  $('#muCount').textContent = games.music.tracks.length;
+  $('#muList').innerHTML = games.music.tracks.length ? games.music.tracks.map((t,i) => `<div class="music-track"><div class="music-thumb" style="background-image:url('https://img.youtube.com/vi/${t.id}/mqdefault.jpg')"></div><div class="music-info"><b>#${i+1}</b> <span>от ${esc(t.user)}</span></div></div>`).join('') : '<div class="gw-list-empty">Пока пусто. <b>!трек ссылка</b></div>';
+}
+function startMusicBattle(){
+  if (games.music.tracks.length < 2) { toast('Нужно минимум 2 трека'); audio.error(); return; }
+  const shuffled = [...games.music.tracks].sort(() => Math.random() - 0.5); const [a, b] = shuffled;
+  games.music.battle = { a, b }; games.music.votes.clear(); games.music.running = true;
+  const dur = gameSettings.music.battleDur; games.music.endsAt = Date.now() + dur*1000;
+  $('#muBattle').style.display = 'grid'; $('#muBattleLabel').style.display = 'flex'; $('#muResult').style.display = 'none';
+  $('#muBattle').innerHTML = `
+    <div class="side" id="muSideA"><div class="side-label">1) ${esc(a.user)}</div><iframe src="https://www.youtube-nocookie.com/embed/${a.id}?origin=${encodeURIComponent(location.origin)}" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="side-votes" id="muVotesA">0</div></div>
+    <div class="side" id="muSideB"><div class="side-label">2) ${esc(b.user)}</div><iframe src="https://www.youtube-nocookie.com/embed/${b.id}?origin=${encodeURIComponent(location.origin)}" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="side-votes" id="muVotesB">0</div></div>`;
+  sysChat(`🎵 Батл! Голосуйте !1 или !2 (${dur} сек)`, 'sys'); audio.play(700,0.1); audio.play(880,0.15,'sine',0.1);
+  obsSend('Музыкальный батл!', 'Голосуйте !1 или !2', '🎵', dur);
+  if (games.music.timer) clearInterval(games.music.timer);
+  games.music.timer = setInterval(() => {
+    const left = Math.max(0, Math.ceil((games.music.endsAt - Date.now())/1000));
+    $('#muTimer').textContent = left + 'с'; if (left <= 0) { clearInterval(games.music.timer); finishMusicBattle(); }
+  }, 1000);
+}
+function handleMusicVote(user, idx){
+  if (!games.music.running || (idx !== 0 && idx !== 1)) return;
+  if (games.music.votes.get(user) === idx) return;
+  games.music.votes.set(user, idx); updateMusicVotes(); audio.tick();
+}
+function updateMusicVotes(){
+  if (!games.music.battle) return; let va = 0, vb = 0; games.music.votes.forEach(v => v === 0 ? va++ : vb++);
+  const elA = $('#muVotesA'), elB = $('#muVotesB'); if (elA) elA.textContent = va; if (elB) elB.textContent = vb;
+}
+function finishMusicBattle(){
+  if (!games.music.battle) return; let va = 0, vb = 0; games.music.votes.forEach(v => v === 0 ? va++ : vb++);
+  games.music.running = false; const { a, b } = games.music.battle; const winner = va >= vb ? a : b;
+  const sideA = $('#muSideA'), sideB = $('#muSideB'); if (sideA && va >= vb) sideA.classList.add('win'); if (sideB && vb > va) sideB.classList.add('win');
+  $('#muResult').style.display = 'flex'; $('#muResult').className = 'gw-result winner';
+  $('#muResult').textContent = `🏆 Победил трек от ${winner.user} (${Math.max(va,vb)} : ${Math.min(va,vb)})`;
+  $('#muBattleLabel').style.display = 'none'; sysChat(`🏆 Победил трек от ${winner.user}!`, 'win'); audio.win(); confettiBurst();
+  obsSend('Музыкальный батл!', 'Победил трек от ' + winner.user, '🎵', 10);
+}
+function drawMusicWinner(){ if (!games.music.battle) { toast('Сначала запустите батл'); return; } finishMusicBattle(); }
+function resetMusic(){ if (games.music.timer) clearInterval(games.music.timer); games.music.tracks = []; games.music.battle = null; games.music.votes.clear(); games.music.running = false; updateMusicList(); $('#muBattle').style.display = 'none'; $('#muResult').style.display = 'none'; $('#muBattleLabel').style.display = 'none'; }
+
+function startHangman(){
+  const w = $('#hmWordInput').value.trim().toLowerCase(); if (!w || w.length < 2) { toast('Введите слово (2+ буквы)'); audio.error(); return; }
+  games.hangman = { word: w, guessed: new Set(), wrong: new Set(), errors: 0, active: true, winner: null };
+  updateHangmanUI(); sysChat(`🪢 Виселица! Слово из ${w.length} букв. !буква а`, 'sys'); audio.play(660,0.1); audio.play(880,0.1,'sine',0.1); $('#hmResult').style.display = 'none';
+  obsSend('Виселица!', 'Пишите !буква а', '🪢', 0);
+}
+function hangmanLetter(user, letter){
+  if (!games.hangman.active) return; letter = letter.toLowerCase().charAt(0);
+  if (!letter || games.hangman.guessed.has(letter) || games.hangman.wrong.has(letter)) return;
+  if (games.hangman.word.includes(letter)) {
+    games.hangman.guessed.add(letter); sysChat(`✅ Буква «${letter}» есть!`, 'win'); audio.correct();
+    if ([...games.hangman.word].every(c => games.hangman.guessed.has(c) || c === ' ')) {
+      games.hangman.active = false; games.hangman.winner = user;
+      const el = $('#hmResult'); el.style.display = 'flex'; el.className = 'gw-result winner';
+      el.textContent = `🏆 ${user} угадал слово «${games.hangman.word}»!`; sysChat(`🏆 ${user} победил!`, 'win'); audio.jackpot(); confettiBurst();
+      obsSend('Победа!', user + ' угадал слово', '🏆', 10);
+    }
+  } else {
+    games.hangman.wrong.add(letter); games.hangman.errors++; sysChat(`❌ Буквы «${letter}» нет`, 'sys'); audio.wrong();
+    if (games.hangman.errors >= 6) {
+      games.hangman.active = false; const el = $('#hmResult'); el.style.display = 'flex'; el.className = 'gw-result';
+      el.textContent = `💀 Проиграли! Слово: ${games.hangman.word}`; sysChat(`💀 Проиграли! Слово: ${games.hangman.word}`, 'sys'); audio.bossDefeat();
+    }
+  }
+  updateHangmanUI();
+}
+function hangmanWord(user, guess){
+  if (!games.hangman.active) return; guess = guess.toLowerCase();
+  if (guess === games.hangman.word) {
+    games.hangman.active = false; games.hangman.winner = user; const el = $('#hmResult'); el.style.display = 'flex'; el.className = 'gw-result winner';
+    el.textContent = `🏆 ${user} угадал слово «${games.hangman.word}»!`; sysChat(`🏆 ${user} угадал слово!`, 'win'); audio.jackpot(); confettiBurst(); updateHangmanUI();
+    obsSend('Победа!', user + ' угадал слово', '🏆', 10);
+  }
+}
+function updateHangmanUI(){
+  const h = games.hangman; if (!h.word) { $('#hmWord').textContent = '—'; return; }
+  const display = [...h.word].map(c => c === ' ' ? ' ' : (h.guessed.has(c) ? c : '_')).join(' ');
+  $('#hmWord').textContent = display; $('#hmErrors').textContent = h.errors;
+  $('#hmLetters').innerHTML = h.wrong.size ? 'Ошибки: ' + [...h.wrong].map(l => `<span class="used">${l}</span>`).join(' ') : '';
+  ['hmHead','hmBody','hmLArm','hmRArm','hmLLeg','hmRLeg'].forEach((id, i) => { document.getElementById(id).style.display = i < h.errors ? '' : 'none'; });
+}
+function resetHangman(){ games.hangman = { word:'', guessed:new Set(), wrong:new Set(), errors:0, active:false, winner:null }; updateHangmanUI(); $('#hmWordInput').value = ''; $('#hmResult').style.display = 'none'; }
+
+function startWordchain(){
+  const w = $('#wcStartInput').value.trim().toLowerCase(); if (!w) { toast('Введите стартовое слово'); audio.error(); return; }
+  games.wordchain = { active:true, lastWord:w, lastLetter:w.slice(-1), history:[{user:'старт', word:w}], players:new Map(), used:new Set([w]) };
+  updateWordchainUI(); sysChat(`🔗 Цепь! Старт: «${w}». Следующее на «${games.wordchain.lastLetter.toUpperCase()}»`, 'sys'); audio.play(660,0.1); audio.play(880,0.1,'sine',0.1);
+  obsSend('Словесная цепь!', 'Следующее на «' + games.wordchain.lastLetter.toUpperCase() + '»', '🔗', 0);
+}
+function wordchainTry(user, word){
+  if (!games.wordchain.active) return; word = word.toLowerCase().replace(/[^а-яa-zё]/gi,''); if (!word) return;
+  if (word.charAt(0) !== games.wordchain.lastLetter) { sysChat(`❌ ${user}: слово должно начинаться на «${games.wordchain.lastLetter.toUpperCase()}»`, 'sys'); audio.wrong(); return; }
+  if (games.wordchain.used.has(word)) { sysChat(`❌ ${user}: слово уже было`, 'sys'); audio.wrong(); return; }
+  games.wordchain.used.add(word); games.wordchain.lastWord = word; games.wordchain.lastLetter = word.slice(-1);
+  games.wordchain.history.push({ user, word }); games.wordchain.players.set(user, (games.wordchain.players.get(user)||0) + 1);
+  updateWordchainUI(); sysChat(`✅ ${user}: «${word}» → «${games.wordchain.lastLetter.toUpperCase()}»`, 'ok'); audio.correct();
+  obsSend('Словесная цепь', 'Следующее на «' + games.wordchain.lastLetter.toUpperCase() + '»', '🔗', 0);
+}
+function updateWordchainUI(){
+  const w = games.wordchain; $('#wcCurrent').textContent = w.lastWord ? '«' + w.lastWord + '» → ' + w.lastLetter.toUpperCase() : '—';
+  $('#wcCount').textContent = w.history.length; $('#wcHistory').innerHTML = w.history.map(h => `<span>${esc(h.user)}: ${esc(h.word)}</span>`).join('');
+}
+function resetWordchain(){ games.wordchain = { active:false, lastWord:'', lastLetter:'', history:[], players:new Map(), used:new Set() }; updateWordchainUI(); $('#wcStartInput').value = ''; }
+
+function startReaction(){
+  if (games.reaction.state !== 'idle' && games.reaction.state !== 'finished') return;
+  games.reaction = { state:'waiting', startAt:0, winner:null, results:[] }; updateReactionUI();
+  sysChat(`⚡ Приготовьтесь! Пишите !го когда появится GO!`, 'sys'); const delay = Math.random() * (gameSettings.reaction.maxDelay - 1) + 1; audio.play(660,0.1);
+  setTimeout(() => {
+    if (games.reaction.state !== 'waiting') return;
+    games.reaction.state = 'go'; games.reaction.startAt = performance.now(); $('#reResult').textContent = 'GO! Пишите !го!';
+    $('#reResult').className = 'gw-result winner'; audio.play(1200,0.15,'square',0,0.3);
+    setTimeout(() => {
+      if (games.reaction.state === 'go') { games.reaction.state = 'finished'; sysChat(`⚡ Время вышло`, 'sys'); $('#reResult').className = 'gw-result'; $('#reResult').textContent = 'Время вышло'; }
+    }, 3000);
+  }, delay * 1000);
+}
+function reactionHit(user){
+  if (games.reaction.state !== 'go') return;
+  const time = performance.now() - games.reaction.startAt;
+  games.reaction.winner = user; games.reaction.state = 'finished'; games.reaction.results.push({ user, time });
+  $('#reResult').className = 'gw-result winner'; $('#reResult').textContent = `🏆 ${user}: ${Math.round(time)} мс!`;
+  updateReactionList(); sysChat(`🏆 ${user} победил (${Math.round(time)} мс)`, 'win'); audio.win();
+  obsSend('Реакция!', user + ' - ' + Math.round(time) + ' мс', '⚡', 10);
+}
+function updateReactionUI(){ const r = games.reaction; if (r.state === 'waiting') { $('#reResult').className = 'gw-result'; $('#reResult').textContent = 'Ждите GO!...'; } else if (r.state === 'idle') { $('#reResult').className = 'gw-result'; $('#reResult').textContent = '—'; } }
+function updateReactionList(){ $('#reList').innerHTML = games.reaction.results.length ? games.reaction.results.map((r,i) => `<div class="gw-list-item"><span class="name">${i+1}. ${esc(r.user)}</span><span class="meta">${Math.round(r.time)} мс</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>'; }
+function resetReaction(){ games.reaction = { state:'idle', startAt:0, winner:null, results:[] }; updateReactionUI(); updateReactionList(); }
+
+function startGuessnum(){
+  games.guessnum.target = Math.floor(Math.random() * gameSettings.guessnum.max) + 1; games.guessnum.active = true; games.guessnum.attempts = []; games.guessnum.winner = null;
+  updateGuessnumUI(); $('#gnResult').className = 'gw-result'; $('#gnResult').textContent = `Число от 1 до ${gameSettings.guessnum.max}. !угадай N`;
+  sysChat(`🎯 Угадайте число от 1 до ${gameSettings.guessnum.max}!`, 'sys'); audio.play(660,0.1); audio.play(880,0.1,'sine',0.1);
+  obsSend('Угадай число!', 'От 1 до ' + gameSettings.guessnum.max, '🎯', 0);
+}
+function guessTry(user, n){
+  if (!games.guessnum.active) return; if (n < 1 || n > gameSettings.guessnum.max) { sysChat(`❌ ${user}: от 1 до ${gameSettings.guessnum.max}`, 'sys'); return; }
+  const t = games.guessnum.target; let hint; if (n === t) hint = 'correct'; else if (n < t) hint = 'higher'; else hint = 'lower';
+  games.guessnum.attempts.unshift({ user, n, hint });
+  if (n === t) {
+    games.guessnum.active = false; games.guessnum.winner = user; $('#gnResult').className = 'gw-result winner'; $('#gnResult').textContent = `🏆 ${user} угадал ${t}!`;
+    sysChat(`🏆 ${user} угадал число ${t}!`, 'win'); audio.jackpot(); confettiBurst();
+    obsSend('Победа!', user + ' угадал число ' + t, '🏆', 10);
+  } else { sysChat(`🎯 ${user}: ${n} — ${hint === 'higher' ? 'больше ↑' : 'меньше ↓'}`, 'sys'); audio.tick(); }
+  updateGuessnumUI();
+}
+function updateGuessnumUI(){
+  $('#gnCount').textContent = games.guessnum.attempts.length;
+  $('#gnList').innerHTML = games.guessnum.attempts.length ? games.guessnum.attempts.map(a => `<div class="guess-attempt ${a.hint}"><span><b>${esc(a.user)}</b>: ${a.n}</span><span>${a.hint === 'correct' ? '✅' : a.hint === 'higher' ? '↑ больше' : '↓ меньше'}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+}
+
+const ANA_WORDS = ['программирование','клавиатура','монитор','стример','зритель','интернет','компьютер','технология','мем','кот','собака','университет'];
+function shuffleWord(w){ const arr = [...w]; do { for (let i = arr.length-1; i > 0; i--) { const j = Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } } while (arr.join('') === w && w.length > 1); return arr.join(''); }
+function startAnagram(){
+  let w = $('#anWordInput').value.trim().toLowerCase(); if (!w) w = ANA_WORDS[Math.floor(Math.random()*ANA_WORDS.length)];
+  games.anagram = { word: w, scrambled: shuffleWord(w), active: true, winner: null, attempts: [] }; $('#anWordInput').value = '';
+  const el = $('#anResult'); el.className = 'gw-result'; el.textContent = games.anagram.scrambled.toUpperCase();
+  sysChat(`🔤 Анаграмма: ${games.anagram.scrambled.toUpperCase()} — !ответ слово`, 'sys'); audio.play(660,0.1); audio.play(880,0.1,'sine',0.1); updateAnagramList();
+  obsSend('Анаграмма!', games.anagram.scrambled.toUpperCase(), '🔤', 0);
+}
+function anagramTry(user, guess){
+  if (!games.anagram.active) return; guess = guess.toLowerCase().trim(); games.anagram.attempts.unshift({ user, word: guess });
+  if (guess === games.anagram.word) {
+    games.anagram.active = false; games.anagram.winner = user; const el = $('#anResult'); el.className = 'gw-result winner'; el.textContent = `🏆 ${user}: ${games.anagram.word.toUpperCase()}`;
+    sysChat(`🏆 ${user} угадал слово «${games.anagram.word}»!`, 'win'); audio.jackpot(); confettiBurst();
+    obsSend('Победа!', user + ' разгадал анаграмму', '🏆', 10);
+  } else { sysChat(`❌ ${user}: «${guess}» — неверно`, 'sys'); audio.wrong(); }
+  updateAnagramList();
+}
+function updateAnagramList(){ $('#anList').innerHTML = games.anagram.attempts.length ? games.anagram.attempts.slice(0,10).map(a => `<div class="gw-list-item"><span class="name">${esc(a.user)}</span><span class="meta">${esc(a.word)}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>'; }
+
+function teamsJoin(user){
+  if (games.teams.members.has(user)) return; games.teams.members.set(user, Date.now()); updateTeamsUI(); sysChat(`👥 ${user} в командах`, 'sys'); audio.tick();
+}
+function startTeams(){
+  const n = gameSettings.teams.n; const members = [...games.teams.members.keys()]; if (members.length < n) { toast(`Нужно минимум ${n} участников`); audio.error(); return; }
+  const shuffled = members.sort(() => Math.random() - 0.5); const teams = Array.from({ length: n }, () => []); shuffled.forEach((m, i) => teams[i % n].push(m));
+  games.teams.teams = teams; updateTeamsGrid(); sysChat(`👥 Разбито на ${n} команд`, 'win'); audio.win();
+  obsSend('Команды!', 'Сформировано ' + n + ' команд', '👥', 10);
+}
+function updateTeamsUI(){
+  $('#tmCount').textContent = games.teams.members.size; const list = [...games.teams.members.keys()];
+  $('#tmList').innerHTML = list.length ? list.map((p,i) => `<div class="gw-list-item"><span class="name">${i+1}. ${esc(p)}</span></div>`).join('') : '<div class="gw-list-empty">Пусто</div>';
+  updateBadges();
+}
+function updateTeamsGrid(){
+  const t = games.teams.teams;
+  $('#tmGrid').innerHTML = t.length ? t.map((team, i) => `<div class="team-card"><h4>Команда ${i+1} (${team.length})</h4>${team.map(m => `<div class="member">• ${esc(m)}</div>`).join('')}</div>`).join('') : '';
+}
+function resetTeams(){ games.teams.members.clear(); games.teams.teams = []; updateTeamsUI(); $('#tmGrid').innerHTML = ''; }
+
+function emojiAdd(user, em){
+  if (!games.emoji.running) return; const key = em.trim(); if (!key) return;
+  games.emoji.counts.set(key, (games.emoji.counts.get(key) || 0) + 1); updateEmojiList(); audio.tick();
+}
+function startEmoji(){
+  games.emoji.counts.clear(); games.emoji.running = true; updateEmojiList();
+  sysChat(`😀 Собираем 30 сек! !эмодзи 😀`, 'sys'); audio.play(660,0.1); let left = 30; $('#emTimer').textContent = left + 'с';
+  obsSend('Эмодзи-батл!', 'Пишите !эмодзи 😀', '😀', 30);
+  if (games.emoji.timer) clearInterval(games.emoji.timer);
+  games.emoji.timer = setInterval(() => {
+    left--; $('#emTimer').textContent = Math.max(0, left) + 'с';
+    if (left <= 0) {
+      clearInterval(games.emoji.timer); games.emoji.running = false; $('#emTimer').textContent = 'Готово!';
+      const top = [...games.emoji.counts.entries()].sort((a,b)=>b[1]-a[1])[0]; if (top) sysChat(`😀 Топ: ${top[0]} (${top[1]})`, 'win'); audio.win();
+      obsSend('Топ эмодзи', top ? top[0] : 'Пусто', '😀', 5);
+    }
+  }, 1000);
+}
+function updateEmojiList(){
+  const sorted = [...games.emoji.counts.entries()].sort((a,b)=>b[1]-a[1]);
+  $('#emList').innerHTML = sorted.length ? sorted.map(([em, ct]) => `<div class="emoji-item"><div class="em">${esc(em)}</div><div class="ct">${ct}</div></div>`).join('') : '<div class="gw-list-empty" style="grid-column:1/-1">Пусто</div>';
+}
+function resetEmoji(){ if (games.emoji.timer) clearInterval(games.emoji.timer); games.emoji.counts.clear(); games.emoji.running = false; $('#emTimer').textContent = '—'; updateEmojiList(); }
+
+function updateLeaderboard(){
+  const sorted = [...twitch.userStats.entries()].sort((a,b)=>b[1]-a[1]).slice(0,20);
+  $('#lbList').innerHTML = sorted.length ? sorted.map(([u,c],i) => `<div class="lb-item"><span class="rank">${i+1}.</span><span class="uname">${esc(u)}</span><span class="score">${c}</span></div>`).join('') : '<div class="gw-list-empty">Пока нет сообщений</div>';
+}
+
+function floatText(x,y,text,color){ const el = document.createElement('div'); el.className = 'float-text'; el.textContent = text; el.style.color = color || '#fff'; el.style.left = x + 'px'; el.style.top = y + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 1000); }
+function confettiBurst(){ for (let i=0;i<30;i++){ const el = document.createElement('div'); const x = window.innerWidth/2 + (Math.random()-0.5)*200; const y = window.innerHeight/2 + (Math.random()-0.5)*200; const dx = (Math.random()-0.5)*400, dy = -Math.random()*300 - 100; const colors = ['#ffd23f','#ff6600','#c084fc','#3498db','#5eb246','#e74c3c']; el.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:8px;height:8px;background:${colors[i%colors.length]};border-radius:2px;pointer-events:none;z-index:1150;transition:transform 1.5s cubic-bezier(.2,.8,.3,1),opacity 1.5s;`; document.body.appendChild(el); requestAnimationFrame(() => { el.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.random()*720}deg)`; el.style.opacity = '0'; }); setTimeout(() => el.remove(), 1600); } }
+
+function xpIconHTML(app){ return `<div class="xp-icon" data-id="${app.id}"><div class="xp-icon-img">${app.icon}</div><div class="xp-icon-label">${app.name}</div></div>`; }
+function folderIconHTML(){ return `<div class="xp-icon folder" data-id="folder"><div class="xp-icon-img"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg></div><div class="xp-icon-label">Все игры</div></div>`; }
+function renderDesktop(){
+  if (isOverlayMode) return;
+  const desk = $('#desktop'); const gameIcons = GAME_IDS.map(id => xpIconHTML(APPS.find(a=>a.id===id))).join(''); const specials = APPS.filter(a=>a.special).map(xpIconHTML).join('');
+  desk.innerHTML = folderIconHTML() + gameIcons + specials; bindIconEvents(desk); updateBadges();
+}
+function renderFolder(){
+  if (isOverlayMode) return;
+  $('#fwBody').innerHTML = APPS.map(xpIconHTML).join(''); $('#fwCount').textContent = APPS.length; bindIconEvents($('#fwBody')); updateBadges();
+}
+function bindIconEvents(scope){ $$('.xp-icon', scope).forEach(el => { el.addEventListener('click', e => { e.stopPropagation(); handleIconOpen(el.dataset.id); }); el.addEventListener('dblclick', () => handleIconOpen(el.dataset.id)); }); }
+function updateBadges(){
+  if (isOverlayMode) return;
+  const map = { roulette: games.roulette.players.size, giveaway: games.giveaway.entries.size, wheel: games.wheel.players.size, boss: games.boss.defeated ? 0 : 1, duel: games.duel.sideA.size + games.duel.sideB.size, music: games.music.tracks.length, teams: games.teams.members.size };
+  Object.entries(map).forEach(([id, n]) => {
+    const img = document.querySelector(`.xp-icon[data-id="${id}"] .xp-icon-img`); if (!img) return;
+    let b = img.querySelector('.xp-icon-badge');
+    if (n > 0) { if (!b) { b = document.createElement('span'); b.className = 'xp-icon-badge'; img.appendChild(b); } b.textContent = n; } else if (b) b.remove();
+  });
+}
+function handleIconOpen(id){
+  if (id === 'support') { openSup(); audio.click(); return; }
+  const app = APPS.find(a => a.id === id); if (app && app.windowId) { openWin(app.windowId); audio.click(); return; }
+  if (id === 'folder') { openWin('win-folder'); audio.click(); }
+}
+
+function openStart(){ if(isOverlayMode) return; $('#startBg').style.display = 'block'; $('#startMenu').classList.add('show'); renderStartLeft(); audio.click(); }
+function closeStart(){ $('#startBg').style.display = 'none'; $('#startMenu').classList.remove('show'); }
+function renderStartLeft(){
+  $('#smLeft').innerHTML = APPS.map(a => `<button class="xp-sm-item" data-sm-app="${a.id}"><span class="xp-sm-item-icon">${a.icon}</span><span>${a.name}</span></button>`).join('');
+  $$('#smLeft .xp-sm-item').forEach(b => b.addEventListener('click', () => { closeStart(); handleIconOpen(b.dataset.smApp); }));
+}
+
+function renderSettingsTab(tab){
+  $$('#win-settings [data-tab]').forEach(b => b.style.background = b.dataset.tab === tab ? '#fff' : '');
+  let html = '';
+  if (tab === 'twitch') { html = `<div class="info-box"><b>Статус:</b> ${twitch.connected ? 'Подключён к #' + twitch.channel : 'Не подключён'}</div><button class="xp-btn" onclick="openTwitchModal()" style="padding:8px 20px">${twitch.connected ? 'Переподключить' : 'Подключиться'}</button>${twitch.connected ? '<button class="xp-btn" onclick="disconnectTwitch()" style="margin-left:6px;padding:8px 20px">Отключиться</button>' : ''}`; }
+  else if (tab === 'sound') { html = `<div class="info-box">Звуки через Web Audio.</div><label style="display:block;margin-bottom:8px"><b>Громкость:</b> <span id="sVolumeLabel">${Math.round(audio.volume*100)}%</span></label><input type="range" min="0" max="100" value="${Math.round(audio.volume*100)}" id="sVolume" style="width:100%;accent-color:#0058e6"><label style="display:block;margin:8px 0"><input type="checkbox" id="sMuted" ${audio.muted?'checked':''}> Выключить звук</label>`; }
+  else { html = `<div class="info-box"><b style="font-size:13px">SEM1S Games</b><br><br>Игры для Twitch с IRC-чатом.<br><br><b>Версия:</b> 7.0 (OBS Cloud)<br><b>Год:</b> 2026</div>`; }
+  $('#settingsContent').innerHTML = html;
+  if (tab === 'sound') {
+    $('#sVolume').addEventListener('input', e => { audio.volume = parseInt(e.target.value,10)/100; localStorage.setItem('sem1s_volume', audio.volume); $('#sVolumeLabel').textContent = Math.round(audio.volume*100) + '%'; updateVolumeUI(); });
+    $('#sMuted').addEventListener('change', e => { audio.muted = e.target.checked; localStorage.setItem('sem1s_muted', audio.muted ? '1' : '0'); updateVolumeUI(); });
+  }
+}
+function openTwitchModal(){ $('#twitchModal').classList.add('show'); setTimeout(()=>$('#channelInput').focus(),100); }
+function closeTwitchModal(){ $('#twitchModal').classList.remove('show'); }
+function openSup(){ $('#supModal').classList.add('show'); }
+function closeSup(){ $('#supModal').classList.remove('show'); }
+
+function updateVolumeUI(){
+  const icon = $('#trayVolume'); if (!icon) return;
+  if (audio.muted || audio.volume === 0) icon.textContent = '🔇'; else if (audio.volume < 0.33) icon.textContent = '🔈'; else if (audio.volume < 0.66) icon.textContent = '🔉'; else icon.textContent = '🔊';
+  const range = $('#volumeRange'), val = $('#volumeValue'); if (range) range.value = Math.round(audio.volume*100); if (val) val.textContent = Math.round(audio.volume*100) + '%';
+  const mute = $('#vpMute'); if (mute) mute.textContent = audio.muted ? 'Включить звук' : 'Выключить звук';
+}
+
+let toastTimer;
+function toast(msg){ const t = $('#toast'); if(!t) return; t.textContent = msg; t.style.opacity = '1'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = '0', 2200); }
+
+function tick(){ const n = new Date(); const c = $('#clock'); if(c) c.textContent = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0'); }
+setInterval(tick, 1000); tick();
+
+if (!isOverlayMode) {
+  $$('.xp-window').forEach(w => { makeDraggable(w); w.addEventListener('mousedown', () => bringToFront(w)); });
+  $('#chatPanel').addEventListener('mousedown', () => bringToFront($('#chatPanel')));
+
+  $('#btnStart').addEventListener('click', () => $('#startMenu').classList.contains('show') ? closeStart() : openStart());
+  $('#startBg').addEventListener('click', closeStart);
+  $$('[data-sm]').forEach(b => b.addEventListener('click', () => {
+    closeStart(); const a = b.dataset.sm;
+    if (a === 'twitch') openTwitchModal();
+    if (a === 'settings') { openWin('win-settings'); renderSettingsTab('twitch'); }
+    if (a === 'folder') openWin('win-folder');
+    if (a === 'hof') openWin('win-hof');
+    if (a === 'support') openSup();
+    if (a === 'shutdown') { if (confirm('Завершить?')) { disconnectTwitch(); location.reload(); } }
+  }));
+  $$('[data-close]').forEach(b => b.addEventListener('click', () => closeWin('win-' + b.dataset.close)));
+  $$('[data-min]').forEach(b => b.addEventListener('click', () => minimizeWin('win-' + b.dataset.min)));
+  $$('[data-gear]').forEach(b => b.addEventListener('click', () => {
+    const panel = document.querySelector(`.game-settings[data-settings-for="${b.dataset.gear}"]`); if (panel) panel.classList.toggle('show');
+    if (b.dataset.gear === 'quiz') { const ed = $('#quizEditor'); if (ed) { ed.style.display = ed.style.display === 'none' ? 'block' : 'none'; if (ed.style.display === 'block') renderCustomQuiz(); } }
+    audio.click();
+  }));
+  $$('[data-tab]').forEach(b => b.addEventListener('click', () => renderSettingsTab(b.dataset.tab)));
+
+  $('#connectBtn').addEventListener('click', () => {
+    const ch = $('#channelInput').value.trim(), tok = $('#oauthToken').value.trim(), usr = $('#oauthUsername').value.trim();
+    if (!ch) { toast('Введите канал'); return; } connectTwitch(ch, tok, usr); closeTwitchModal();
+  });
+  $('#channelInput').addEventListener('keydown', e => { if (e.key==='Enter') $('#connectBtn').click(); });
+  $('#cpClose').addEventListener('click', () => document.body.classList.remove('chat-open'));
+  $('#cpSend').addEventListener('click', () => { const v = $('#cpInput').value.trim(); if (v) { say(v); $('#cpInput').value = ''; } });
+  $('#cpInput').addEventListener('keydown', e => { if (e.key==='Enter') $('#cpSend').click(); });
+  $('#trayChat').addEventListener('click', () => { if (!twitch.connected) openTwitchModal(); else document.body.classList.toggle('chat-open'); audio.click(); });
+  $('#trayVolume').addEventListener('click', e => { e.stopPropagation(); $('#volumePopup').classList.toggle('show'); audio.click(); });
+  $('#volumeRange').addEventListener('input', e => { audio.volume = parseInt(e.target.value,10)/100; if (audio.volume > 0) audio.muted = false; localStorage.setItem('sem1s_volume', audio.volume); localStorage.setItem('sem1s_muted','0'); updateVolumeUI(); });
+  $('#volumeRange').addEventListener('change', () => audio.play(880,0.05,'square',0,0.2));
+  $('#vpMute').addEventListener('click', () => { audio.muted = !audio.muted; localStorage.setItem('sem1s_muted', audio.muted?'1':'0'); updateVolumeUI(); });
+  document.addEventListener('click', e => { if (!e.target.closest('#volumePopup') && !e.target.closest('#trayVolume')) $('#volumePopup').classList.remove('show'); });
+
+  $('#rwSpin').addEventListener('click', () => { spinRoulette(); audio.click(); });
+  $('#rwClear').addEventListener('click', () => { games.roulette.players.clear(); games.roulette.winner=null; $('#rwResult').className='gw-result'; $('#rwResult').textContent='—'; updateRouletteUI(); audio.click(); });
+  $('#whSpin').addEventListener('click', () => { spinWheel(); audio.click(); });
+  $('#whClear').addEventListener('click', () => { games.wheel.players.clear(); games.wheel.angle=0; $('#whResult').className='gw-result'; $('#whResult').textContent='—'; updateWheelPlayers(); drawWheel(); audio.click(); });
+  $('#bossReset').addEventListener('click', () => { newBoss(); audio.click(); });
+  $('#duelStart').addEventListener('click', () => { startDuel(); audio.click(); });
+  $('#duelReset').addEventListener('click', () => { resetDuel(); audio.click(); });
+  $('#gvStart').addEventListener('click', () => { startGiveaway(); audio.click(); });
+  $('#gvDraw').addEventListener('click', () => { drawGiveaway(); audio.click(); });
+  $('#gvReset').addEventListener('click', () => { if (games.giveaway.timer) clearInterval(games.giveaway.timer); games.giveaway = { entries:new Map(), winner:null, running:false, endsAt:null, timer:null }; $('#gvResult').className='gw-result'; $('#gvResult').textContent='—'; $('#gvTimer').textContent=''; updateGiveawayUI(); audio.click(); });
+  $('#qzNext').addEventListener('click', () => { nextQuiz(); audio.click(); });
+  $('#qzReveal').addEventListener('click', () => { if (games.quiz.current) { games.quiz.current.solved = true; $('#qzQuestion').textContent = '👁 ' + games.quiz.current.answer; audio.click(); } });
+  $('#plStart').addEventListener('click', () => { startPoll(); audio.click(); });
+  $('#plReset').addEventListener('click', () => { resetPoll(); audio.click(); });
+
+  $('#qzAddBtn').addEventListener('click', () => {
+    const q = $('#qzNewQ').value.trim(), a = $('#qzNewA').value.trim().toLowerCase();
+    if (!q || !a) { toast('Заполните оба поля'); audio.error(); return; }
+    customQuiz.push({ q, a }); saveQuiz(); renderCustomQuiz(); $('#qzNewQ').value = ''; $('#qzNewA').value = '';
+    audio.play(660,0.08); audio.play(880,0.1,'sine',0.08); toast('Вопрос добавлен');
+  });
+
+  $('#muStart').addEventListener('click', () => { startMusicBattle(); audio.click(); });
+  $('#muDraw').addEventListener('click', () => { drawMusicWinner(); audio.click(); });
+  $('#muReset').addEventListener('click', () => { resetMusic(); audio.click(); });
+
+  $('#hmStart').addEventListener('click', () => { startHangman(); audio.click(); });
+  $('#hmReset').addEventListener('click', () => { resetHangman(); audio.click(); });
+
+  $('#wcStart').addEventListener('click', () => { startWordchain(); audio.click(); });
+  $('#wcReset').addEventListener('click', () => { resetWordchain(); audio.click(); });
+
+  $('#reStart').addEventListener('click', () => { startReaction(); audio.click(); });
+  $('#reReset').addEventListener('click', () => { resetReaction(); audio.click(); });
+
+  $('#gnStart').addEventListener('click', () => { startGuessnum(); audio.click(); });
+
+  $('#anStart').addEventListener('click', () => { startAnagram(); audio.click(); });
+
+  $('#tmStart').addEventListener('click', () => { startTeams(); audio.click(); });
+  $('#tmReset').addEventListener('click', () => { resetTeams(); audio.click(); });
+
+  $('#emStart').addEventListener('click', () => { startEmoji(); audio.click(); });
+  $('#emReset').addEventListener('click', () => { resetEmoji(); audio.click(); });
+
+  function bindGameSetting(inputId, obj, key, parse = parseInt, evt = 'change'){
+    const el = document.getElementById(inputId); if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!obj[key]; else el.value = obj[key];
+    el.addEventListener(evt, () => {
+      if (el.type === 'checkbox') obj[key] = el.checked; else obj[key] = parse(el.value) || obj[key];
+      saveGameSettings(Object.keys(gameSettings).find(k => gameSettings[k] === obj));
+    });
+  }
+  bindGameSetting('setRouletteDur', gameSettings.roulette, 'spinDur'); bindGameSetting('setSlotsCd', gameSettings.slots, 'cooldown');
+  bindGameSetting('setWheelDur', gameSettings.wheel, 'spinDur'); bindGameSetting('setBossHp', gameSettings.boss, 'maxHp');
+  bindGameSetting('setBossCd', gameSettings.boss, 'cooldown'); bindGameSetting('setBossDmg', gameSettings.boss, 'maxDmg');
+  bindGameSetting('setGiveawayDur', gameSettings.giveaway, 'duration'); bindGameSetting('setMusicDur', gameSettings.music, 'battleDur');
+  bindGameSetting('setReactionMax', gameSettings.reaction, 'maxDelay'); bindGameSetting('setGuessMax', gameSettings.guessnum, 'max');
+  bindGameSetting('setTeamsN', gameSettings.teams, 'n');
+  $('#setQuizOnlyCustom').checked = gameSettings.quiz.onlyCustom;
+  $('#setQuizOnlyCustom').addEventListener('change', e => { gameSettings.quiz.onlyCustom = e.target.checked; saveGameSettings('quiz'); toast(e.target.checked ? 'Только свои вопросы' : 'Стандартные + свои'); });
+  $('#setBossHp').addEventListener('change', () => { if (games.boss.hp > gameSettings.boss.maxHp) games.boss.hp = gameSettings.boss.maxHp; updateBossUI(); });
+
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeStart(); closeTwitchModal(); closeSup(); $('#volumePopup').classList.remove('show'); } });
+  $('#desktop').addEventListener('click', e => { if (e.target === e.currentTarget || !e.target.closest('.xp-icon')) $$('.xp-icon').forEach(i => i.classList.remove('selected')); });
+  setInterval(() => { if (openWindows.has('win-leaderboard')) updateLeaderboard(); }, 5000);
+
+  games.boss.hp = gameSettings.boss.maxHp;
+  renderDesktop(); renderFolder();
+  updateRouletteUI(); updateSlotsUI(); updateWheelPlayers(); drawWheel();
+  updateBossUI(); updateDuelUI(); updateDiceUI(); updateCoinUI();
+  updateGiveawayUI(); updateQuizScore(); updatePollUI(); updateVolumeUI();
+  updateMusicList(); updateHangmanUI(); updateWordchainUI();
+  updateReactionList(); updateGuessnumUI(); updateAnagramList();
+  updateTeamsUI(); updateEmojiList(); updateLeaderboard();
+  renderTasks(); renderCustomQuiz();
+  
+  const urlStr = location.href.split('?')[0] + '?overlay=true';
+  $('#obsUrlText').textContent = urlStr;
+}
 </script>
 </body>
 </html>
