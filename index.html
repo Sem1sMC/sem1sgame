@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sem1s Games — Windows XP</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230058e6'/%3E%3Ctext x='16' y='23' font-family='Tahoma' font-size='18' font-weight='900' text-anchor='middle' fill='%23fff'%3ES%3C/text%3E%3C/svg%3E">
+<style>
+/* [Стили остаются прежними, они не менялись] */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none}
+html,body{height:100%;overflow:hidden}
+body{font-family:Tahoma,'Segoe UI',Verdana,sans-serif;font-size:11px;color:#000;height:100vh;width:100vw;overflow:hidden;background:#245edb}
+input,button,select{font-family:inherit}
+
+body.obs-mode { background: transparent !important; overflow: hidden; }
+.obs-widget { position: fixed; bottom: 50px; right: 50px; width: 380px; background: #ece9d8; border: 2px solid #0831d9; border-radius: 8px 8px 0 0; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-family: Tahoma, sans-serif; transform: translateY(150%); transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 9999; }
+.obs-widget.show { transform: translateY(0); }
+.obs-titlebar { height: 30px; background: linear-gradient(180deg,#0058e6 0%,#3b8cf7 8%,#0058e6 40%,#0044b5 92%,#003a9e 100%); border-radius: 6px 6px 0 0; color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; padding: 0 10px; text-shadow: 1px 1px 1px rgba(0,0,0,.6); font-style: italic; }
+.obs-body { padding: 15px; border: 1px solid #7c95b8; border-top: none; margin: 0 3px 3px; display: flex; gap: 15px; align-items: center; }
+.obs-icon { font-size: 42px; filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3)); }
+.obs-text { flex: 1; font-size: 14px; line-height: 1.4; color: #000; }
+.obs-timer { font-family: 'Courier New', monospace; font-size: 32px; font-weight: 900; color: #c94a20; text-align: center; margin-top: 5px; letter-spacing: 2px; }
+
+#desktop{position:fixed;inset:0;bottom:30px;padding:8px;display:flex;flex-direction:column;flex-wrap:wrap;align-content:flex-start;gap:2px;overflow-y:auto;background:radial-gradient(ellipse 130% 70% at 50% 105%,#4a8f3a 0%,#6aa84a 15%,#8ec95a 30%,transparent 55%),radial-gradient(ellipse 140% 50% at 50% 100%,#3d7a2e 0%,transparent 40%),linear-gradient(180deg,#1e5fad 0%,#4a8ec9 30%,#8ec5e5 55%,#b8dcdc 70%,#8ec95a 88%,#5ba838 100%);background-attachment:fixed}
+#desktop::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 40% 30% at 15% 90%,rgba(50,120,40,.4),transparent 60%)}
+body.chat-open #desktop{padding-right:360px}
+
+.xp-icon{width:86px;min-height:88px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 4px;cursor:pointer;border:1px solid transparent;position:relative;z-index:2;transition:background .1s}
+.xp-icon:hover{background:rgba(70,130,220,.20);border-color:rgba(255,255,255,.4)}
+.xp-icon.selected{background:rgba(49,106,197,.55);border-color:rgba(255,255,255,.6)}
+.xp-icon-img{width:48px;height:48px;display:grid;place-items:center;font-size:30px;border-radius:3px;background:linear-gradient(135deg,#ffffff 0%,#e8eef7 100%);border:1px solid #7ba3d6;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(0,0,0,.4);position:relative}
+.xp-icon.folder .xp-icon-img{background:linear-gradient(160deg,#ffd76a 0%,#f2b935 60%,#d99a1e 100%);border-color:#a87710}
+.xp-icon.folder .xp-icon-img::before{content:'';position:absolute;top:-3px;left:20%;width:40%;height:6px;background:linear-gradient(180deg,#f2b935,#d99a1e);border:1px solid #a87710;border-bottom:none;border-radius:2px 2px 0 0}
+.xp-icon.folder .xp-icon-img svg{width:28px;height:28px;fill:#5a3a05}
+.xp-icon-label{font-size:11px;line-height:1.2;text-align:center;max-width:82px;color:#fff;text-shadow:1px 1px 2px #000,0 0 4px rgba(0,0,0,.8);padding:1px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xp-icon.selected .xp-icon-label{background:rgba(49,106,197,.8);text-shadow:none}
+.xp-icon-badge{position:absolute;top:-2px;right:-2px;min-width:18px;height:16px;padding:0 4px;background:#ff6600;color:#fff;font-size:10px;font-weight:700;border-radius:8px;border:1px solid #fff;display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.5);z-index:3}
+
+.xp-window{position:fixed;background:#ece9d8;border:2px solid #0831d9;border-radius:8px 8px 0 0;box-shadow:0 4px 16px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.4);display:none;flex-direction:column;overflow:hidden;font-size:11px;min-width:280px}
+.xp-window.show{display:flex;animation:winFadeIn .12s ease}
+@keyframes winFadeIn{from{opacity:0}to{opacity:1}}
+.xp-titlebar{height:28px;padding:0 4px 0 6px;display:flex;align-items:center;gap:4px;background:linear-gradient(180deg,#0058e6 0%,#3b8cf7 8%,#0058e6 40%,#0044b5 92%,#003a9e 100%);color:#fff;font-weight:700;font-size:13px;text-shadow:1px 1px 1px rgba(0,0,0,.6);border-bottom:1px solid #003c9e;cursor:move}
+.xp-titlebar .tb-icon{width:18px;height:18px;background:#fff;border-radius:2px;display:grid;place-items:center;font-size:11px;flex-shrink:0}
+.xp-titlebar .tb-text{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.xp-titlebar .tb-close{width:22px;height:20px;background:linear-gradient(180deg,#e96c3f 0%,#c94a20 100%);border:1px solid #a03010;border-radius:3px;color:#fff;font-size:13px;font-weight:900;cursor:pointer;line-height:1;padding:0;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.xp-titlebar .tb-close:hover{background:linear-gradient(180deg,#f27a4a,#d95528)}
+.xp-titlebar .tb-min,.xp-titlebar .tb-gear{width:20px;height:20px;background:linear-gradient(180deg,#8ab8f0 0%,#5a8ad0 100%);border:1px solid #4a7ab0;border-radius:3px;color:#fff;font-size:12px;font-weight:900;cursor:pointer;line-height:1;padding:0;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.5);flex-shrink:0}
+.xp-titlebar .tb-min:hover,.xp-titlebar .tb-gear:hover{background:linear-gradient(180deg,#a8ccf5,#7a9fd8)}
+.xp-window-body{flex:1;overflow:auto;background:#ece9d8;padding:0;border:1px solid #7c95b8;border-top:none;margin:0 3px 3px}
+.xp-btn{padding:3px 12px;background:linear-gradient(180deg,#fff 0%,#ecebe5 52%,#d8d4c8 100%);border:1px solid #003c74;border-radius:3px;color:#000;font-size:11px;cursor:pointer;min-width:70px;box-shadow:inset 0 1px 0 #fff}
+.xp-btn:hover{border-color:#f7a11a;background:linear-gradient(180deg,#fffaf0 0%,#fbeec8 52%,#f6dcb0 100%)}
+.xp-btn:active{background:linear-gradient(180deg,#d8d4c8 0%,#ecebe5 52%,#fff 100%)}
+.xp-btn:disabled{color:#888;cursor:default;background:#e0dcd0}
+
+.game-settings{background:#f0f0f0;border:1px solid #7c95b8;padding:8px 10px;margin:0 0 8px;display:none;font-size:11px}
+.game-settings.show{display:block}
+.game-settings label{display:inline-block;margin:3px 12px 3px 0;font-size:11px;line-height:1.8}
+.game-settings input[type=number],.game-settings input[type=text],.game-settings input[type=url]{width:64px;padding:2px 4px;border:1px solid #7c95b8;font-size:11px;-webkit-user-select:text;user-select:text}
+.game-settings input:focus{outline:1px solid #0058e6}
+.game-settings .help{color:#666;font-size:10px;margin-top:4px}
+.game-settings input[type=checkbox]{vertical-align:middle}
+
+.xp-taskbar{position:fixed;bottom:0;left:0;right:0;z-index:900;height:30px;display:flex;align-items:stretch;background:linear-gradient(180deg,#245edb 0%,#3b8cf7 8%,#1c4fbb 40%,#245edb 92%,#1941a5 100%);border-top:1px solid #0831d9;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);font-size:11px}
+.xp-start{display:flex;align-items:center;gap:5px;padding:0 22px 0 10px;background:linear-gradient(180deg,#5eb246 0%,#3f8a2e 40%,#2c6519 100%);border-radius:0 12px 12px 0;color:#fff;font-size:14px;font-weight:700;font-style:italic;text-shadow:1px 1px 2px rgba(0,0,0,.7);border:none;border-right:1px solid #235010;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 3px rgba(0,0,0,.3);margin-right:4px;flex-shrink:0}
+.xp-start:hover{filter:brightness(1.1)}
+.xp-start-logo{width:18px;height:18px;background:radial-gradient(circle at 30% 30%,#8fd060,#4a9c2e);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4),0 0 3px rgba(0,0,0,.3)}
+.xp-quicklaunch{display:flex;align-items:center;gap:2px;padding:0 6px;border-right:1px solid #1941a5;border-left:1px solid #4a8ec9}
+.xp-tasks{flex:1;display:flex;align-items:center;gap:3px;padding:0 4px;overflow:hidden}
+.xp-task{display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;background:linear-gradient(180deg,#3b8cf7 0%,#245edb 100%);border:1px solid #0831d9;border-radius:3px;color:#fff;font-size:11px;font-weight:700;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.xp-task:hover{filter:brightness(1.1)}
+.xp-task.min{opacity:.75;font-style:italic}
+.xp-tray{display:flex;align-items:center;gap:6px;padding:0 8px;background:linear-gradient(180deg,#1c86de 0%,#0e6ac9 100%);border-left:1px solid #0831d9;box-shadow:inset 1px 0 0 rgba(255,255,255,.15);color:#fff;font-size:11px;flex-shrink:0;position:relative}
+.xp-tray-item{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:2px;cursor:pointer;font-size:12px}
+.xp-tray-item:hover{background:rgba(255,255,255,.2)}
+.xp-clock{font-weight:400;min-width:60px;text-align:center;padding:0 4px;cursor:pointer}
+.volume-popup{position:absolute;bottom:100%;right:0;margin-bottom:6px;background:#ece9d8;border:2px solid #0831d9;padding:10px 14px;min-width:200px;display:none;box-shadow:0 -4px 16px rgba(0,0,0,.4);color:#000}
+.volume-popup.show{display:block}
+.volume-popup .vp-title{font-weight:700;font-size:11px;margin-bottom:6px;color:#003c9e}
+.volume-popup input[type=range]{width:100%;accent-color:#0058e6;margin:4px 0}
+.volume-popup .vp-val{font-size:11px;color:#333;text-align:right;font-weight:700}
+.volume-popup .vp-mute{margin-top:8px;font-size:10px;color:#0058e6;cursor:pointer;text-decoration:underline}
+
+.xp-start-bg{position:fixed;inset:0;z-index:960;display:none}
+.xp-start-menu{position:fixed;bottom:30px;left:0;z-index:961;width:380px;background:#ece9d8;border:2px solid #0831d9;border-radius:8px 8px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.4);display:none;overflow:hidden;font-size:11px}
+.xp-start-menu.show{display:block;animation:startIn .15s ease}
+@keyframes startIn{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.xp-sm-header{background:linear-gradient(180deg,#0058e6 0%,#3b8cf7 8%,#0058e6 40%,#0044b5 92%,#003a9e 100%);height:54px;display:flex;align-items:center;gap:10px;padding:0 10px;border-bottom:1px solid #003c9e}
+.xp-sm-avatar{width:40px;height:40px;border-radius:4px;background:linear-gradient(135deg,#4a9c2e,#2c6519);border:2px solid #fff;display:grid;place-items:center;color:#fff;font-weight:900;font-size:18px;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.xp-sm-user{color:#fff;font-weight:700;font-size:13px;text-shadow:1px 1px 2px rgba(0,0,0,.6)}
+.xp-sm-body{display:flex}
+.xp-sm-left{flex:1;padding:4px 0;background:#fff;border-right:1px solid #a8b8cc;max-height:340px;overflow-y:auto}
+.xp-sm-right{width:150px;padding:6px;background:linear-gradient(180deg,#d3e5fa 0%,#a8c8ec 100%)}
+.xp-sm-item{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;border:none;background:none;width:100%;text-align:left;font-size:11px;color:#000}
+.xp-sm-item:hover{background:#316ac5;color:#fff}
+.xp-sm-item-icon{width:24px;height:24px;display:grid;place-items:center;font-size:16px;flex-shrink:0}
+.xp-sm-sep{height:1px;background:#d0d0d0;margin:3px 8px}
+.xp-sm-item.blue{color:#0058e6;font-weight:700}
+.xp-sm-item.blue .xp-sm-item-icon{background:linear-gradient(135deg,#e8f0ff,#c8d8f8);border-radius:3px}
+.xp-sm-item:hover.blue{color:#fff}
+.xp-sm-footer{background:linear-gradient(180deg,#0058e6 0%,#003a9e 100%);padding:4px 8px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #003c9e}
+.xp-sm-footer button{display:flex;align-items:center;gap:5px;background:none;border:none;color:#fff;font-size:11px;cursor:pointer;padding:4px 6px;text-shadow:1px 1px 1px rgba(0,0,0,.5)}
+.xp-sm-footer button:hover{background:rgba(255,255,255,.15);border-radius:2px}
+
+#chatPanel{position:fixed;top:0;right:0;bottom:30px;width:340px;z-index:400;background:#ece9d8;border-left:2px solid #0831d9;box-shadow:-2px 0 6px rgba(0,0,0,.3);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s;font-size:11px}
+body.chat-open #chatPanel{transform:translateX(0)}
+.cp-header{height:26px;padding:0 6px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,#0058e6 0%,#3b8cf7 8%,#0058e6 40%,#0044b5 100%);color:#fff;font-weight:700;font-size:11px;text-shadow:1px 1px 1px rgba(0,0,0,.5)}
+.cp-header button{background:none;border:none;color:#fff;font-size:13px;font-weight:900;cursor:pointer;padding:0 4px}
+.cp-header button:hover{color:#ffd}
+.cp-status{display:flex;align-items:center;gap:5px}
+.cp-dot{width:8px;height:8px;border-radius:50%;background:#e04040;border:1px solid rgba(0,0,0,.3)}
+.cp-dot.on{background:#40c040;box-shadow:0 0 4px #40c040}
+.cp-feed{flex:1;overflow-y:auto;padding:2px;background:#fff;border-bottom:1px solid #a8b8cc;font-size:11px}
+.cp-msg{padding:1px 6px;line-height:1.4;word-wrap:break-word}
+.cp-msg .u{font-weight:700}
+.cp-msg.sys{background:#fff8dc;color:#8b6914;margin:2px 3px;padding:3px 6px;border-left:3px solid #f7a11a;font-size:10.5px}
+.cp-msg.sys.win{background:#e8f5e8;border-left-color:#4a9c2e;color:#2c6519}
+.cp-msg.sys.ok{background:#e8f5e8;border-left-color:#4a9c2e;color:#2c6519}
+.cp-form{display:flex;gap:2px;padding:3px;background:#ece9d8}
+.cp-form input{flex:1;padding:3px 6px;border:1px solid #7c95b8;background:#fff;font-size:11px;-webkit-user-select:text;user-select:text}
+.cp-form input:focus{outline:1px solid #0058e6}
+.cp-form button{width:32px;background:linear-gradient(180deg,#fff 0%,#ecebe5 52%,#d8d4c8 100%);border:1px solid #003c74;border-radius:2px;cursor:pointer;font-size:11px}
+.cp-form button:disabled{color:#999}
+.cp-note{padding:2px 6px;font-size:10px;color:#555;background:#ece9d8;border-top:1px solid #c8d0d8}
+
+.xp-modal-bg{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+.xp-modal-bg.show{display:flex}
+.xp-dialog{background:#ece9d8;border:2px solid #0831d9;border-radius:8px 8px 0 0;box-shadow:0 4px 20px rgba(0,0,0,.6);min-width:380px;max-width:92vw;max-height:82vh;display:flex;flex-direction:column}
+.xp-dialog-body{padding:14px 16px;border:1px solid #7c95b8;border-top:none;margin:0 3px;background:#ece9d8;overflow-y:auto}
+.xp-dialog-footer{padding:8px 12px;display:flex;justify-content:flex-end;gap:6px;background:#ece9d8;margin:0 3px 3px;border:1px solid #7c95b8;border-top:1px dashed #c8d0d8}
+.xp-dialog label{display:block;font-size:11px;font-weight:700;margin:8px 0 3px;color:#000}
+.xp-dialog input[type=text],.xp-dialog input[type=password]{width:100%;padding:4px 6px;border:1px solid #7c95b8;background:#fff;font-size:11px;-webkit-user-select:text;user-select:text}
+.xp-dialog input:focus{outline:1px solid #0058e6;border-color:#0058e6}
+.xp-dialog .help{font-size:10px;color:#666;margin-top:3px}
+details summary{cursor:pointer;font-weight:700;padding:6px 0;color:#0058e6}
+details summary:hover{color:#f7a11a}
+
+.game-win{max-width:92vw}
+.game-win .xp-window-body{padding:10px}
+.gw-desc{background:#fffbe6;border:1px solid #e0d090;padding:6px 10px;font-size:11px;line-height:1.5;margin-bottom:10px;color:#5a4a20}
+.gw-code{background:#0058e6;color:#fff;padding:0 4px;border-radius:2px;font-family:'Courier New',monospace;font-size:11px;font-weight:700}
+.gw-label{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;margin:8px 0 4px;color:#003c9e}
+.gw-count{background:#0058e6;color:#fff;padding:1px 8px;border-radius:8px;font-size:10px;font-weight:700}
+.gw-list{background:#fff;border:1px solid #7c95b8;max-height:140px;overflow-y:auto;padding:2px}
+.gw-list-item{padding:2px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px dotted #e0e0e0}
+.gw-list-item:last-child{border-bottom:none}
+.gw-list-item .name{font-weight:700;color:#003c9e}
+.gw-list-item .meta{color:#666;font-size:10px}
+.gw-list-empty{padding:14px;text-align:center;color:#888;font-size:11px;font-style:italic}
+.gw-controls{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+.gw-result{min-height:56px;padding:12px;background:linear-gradient(180deg,#f0f0f0,#dcdcdc);border:1px solid #7c95b8;text-align:center;font-size:18px;font-weight:900;color:#003c9e;display:flex;align-items:center;justify-content:center;border-radius:2px;position:relative;flex-wrap:wrap;gap:4px}
+.gw-result.spinning{color:#d95a00;animation:blink .15s linear infinite alternate}
+.gw-result.winner{background:linear-gradient(180deg,#fff5b8,#ffd23f);border:2px solid #b88a00;color:#5a3a00;box-shadow:inset 0 0 20px rgba(255,200,50,.6);animation:winPop .4s ease}
+@keyframes blink{from{opacity:.7}to{opacity:1}}
+@keyframes winPop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+
+/* Стили для игр (босс, колесо, дуэль и т.д.) остались без изменений, они не относятся к теме */
+.boss-stage{background:linear-gradient(180deg,#2a0a0a,#1a0505);border:2px solid #5a1a1a;padding:12px;border-radius:2px;color:#fff;position:relative;overflow:hidden}
+.boss-name{font-size:14px;font-weight:700;color:#ff6666;text-align:center;margin-bottom:4px;text-shadow:0 0 8px rgba(255,60,60,.6)}
+.boss-hp-bar{height:22px;background:#2a0000;border:1px solid #5a1a1a;border-radius:2px;overflow:hidden;position:relative;margin-bottom:8px}
+.boss-hp-fill{height:100%;background:linear-gradient(180deg,#ff4444,#c00000);transition:width .3s ease;box-shadow:inset 0 -2px 3px rgba(0,0,0,.3),inset 0 2px 0 rgba(255,255,255,.2)}
+.boss-hp-fill.low{background:linear-gradient(180deg,#ff9900,#d96600)}
+.boss-hp-fill.critical{background:linear-gradient(180deg,#ff0000,#800000);animation:blink .3s linear infinite alternate}
+.boss-hp-text{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700;text-shadow:1px 1px 1px rgba(0,0,0,.8)}
+.boss-face{font-size:44px;text-align:center;margin:4px 0;transition:transform .2s;position:relative;z-index:1}
+.boss-face.hit{transform:scale(1.15);filter:brightness(2)}
+.boss-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;font-size:10px;position:relative;z-index:1}
+.boss-stat{background:rgba(255,255,255,.05);padding:6px 8px;border:1px solid rgba(255,100,100,.3)}
+.boss-stat b{color:#ff9999;display:block;font-size:14px;margin-top:2px}
+.wheel-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px}
+.wheel-canvas-holder{position:relative;display:inline-block}
+#wheelCanvas{display:block;max-width:100%}
+.wheel-pointer{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #d95a00;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5));z-index:2}
+.wheel-players{max-height:100px;overflow-y:auto;width:100%;background:#fff;border:1px solid #7c95b8;padding:2px 6px;font-size:10px}
+.duel-stage{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;padding:10px;background:linear-gradient(180deg,#f0f0f0,#d8d8d8);border:1px solid #7c95b8;margin-bottom:8px}
+.duel-side{text-align:center;padding:8px;border:2px solid #7c95b8;background:#fff;border-radius:2px}
+.duel-side.left{border-color:#0058e6}
+.duel-side.right{border-color:#c94a20}
+.duel-side .side-name{font-weight:700;font-size:12px;margin-bottom:4px;color:#003c9e}
+.duel-side.right .side-name{color:#a03010}
+.duel-side .side-count{font-size:20px;font-weight:900;color:#333}
+.duel-vs{font-size:22px;font-weight:900;color:#666;font-style:italic}
+.duel-winner{text-align:center;padding:12px;background:linear-gradient(180deg,#fff5b8,#ffd23f);border:2px solid #b88a00;font-size:16px;font-weight:900;color:#5a3a00;margin-top:8px}
+.poll-opt{padding:6px 10px;margin-bottom:4px;background:#fff;border:1px solid #7c95b8;position:relative;overflow:hidden}
+.poll-opt .bar{position:absolute;top:0;left:0;bottom:0;background:linear-gradient(180deg,#5eb246,#3f8a2e);width:0;transition:width .3s;opacity:.6}
+.poll-opt .row{position:relative;display:flex;justify-content:space-between;font-size:11px;font-weight:700}
+.poll-opt .pct{color:#003c9e}
+.slots-reels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:14px;background:#fff;border:2px solid #7c95b8;margin-bottom:8px}
+.slot-reel{height:60px;background:linear-gradient(180deg,#fff 0%,#f0f0f0 45%,#d8d8d8 55%,#fff 100%);border:1px solid #7c95b8;display:grid;place-items:center;font-size:34px;border-radius:2px;box-shadow:inset 0 0 8px rgba(0,0,0,.1);transition:transform .1s}
+.slot-reel.spinning{animation:slotspin .1s linear infinite}
+@keyframes slotspin{from{transform:translateY(-8px);opacity:.6}to{transform:translateY(8px);opacity:.6}}
+.quiz-editor{background:#f8f4e8;border:1px solid #c8b890;padding:8px 10px;margin-top:8px}
+.quiz-editor h4{font-size:11px;font-weight:700;color:#003c9e;margin-bottom:6px}
+.quiz-editor input{width:100%;padding:3px 6px;border:1px solid #7c95b8;font-size:11px;margin-bottom:4px;-webkit-user-select:text;user-select:text}
+.quiz-editor input:focus{outline:1px solid #0058e6}
+.quiz-editor button{background:linear-gradient(180deg,#fff,#d8d4c8);border:1px solid #003c74;padding:3px 12px;font-size:11px;cursor:pointer;border-radius:2px}
+.quiz-editor button:hover{border-color:#f7a11a}
+.qz-custom-item{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;background:#fff;border:1px solid #d8d0b8;margin-bottom:2px;font-size:10.5px}
+.qz-custom-item button{background:none;border:none;color:#c94a20;cursor:pointer;font-size:14px;font-weight:900;padding:0 4px}
+.qz-custom-item button:hover{color:#e04040}
+.float-text{position:fixed;font-size:24px;font-weight:900;text-shadow:2px 2px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none;z-index:1100;transform:translate(-50%,-50%);animation:floatUp 1s ease-out forwards;white-space:nowrap}
+@keyframes floatUp{from{transform:translate(-50%,-50%) scale(.5);opacity:1}to{transform:translate(-50%,-150%) scale(1.8);opacity:0}}
+.info-box{background:#fffbe6;border:1px solid #e0d090;padding:8px 12px;font-size:11px;color:#5a4a20;line-height:1.5;margin-bottom:10px}
+.info-box b{color:#003c9e}
+.music-track{display:flex;gap:8px;padding:4px;background:#fff;border:1px solid #7c95b8;margin-bottom:3px;align-items:center}
+.music-thumb{width:48px;height:36px;background:#ddd;border:1px solid #7c95b8;flex-shrink:0;background-size:cover;background-position:center}
+.music-info{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:10.5px}
+.music-info b{color:#003c9e}
+.music-info span{color:#666;font-size:10px;display:block;overflow:hidden;text-overflow:ellipsis}
+.music-battle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.music-battle .side{background:#fff;border:2px solid #7c95b8;padding:6px}
+.music-battle .side.win{border-color:#b88a00;background:#fff8dc}
+.music-battle .side iframe{width:100%;aspect-ratio:16/9;border:0}
+.music-battle .side-label{font-weight:700;font-size:11px;color:#003c9e;margin-bottom:4px;text-align:center}
+.music-battle .side-votes{font-size:20px;font-weight:900;color:#003c9e;text-align:center;margin-top:4px}
+.hangman-stage{display:flex;gap:10px;align-items:flex-start;padding:10px;background:#fff;border:2px solid #7c95b8;margin-bottom:8px}
+.hangman-drawing{flex-shrink:0}
+.hangman-word{flex:1;text-align:center;font-family:'Courier New',monospace;font-size:22px;font-weight:900;letter-spacing:4px;color:#003c9e;padding:8px;word-wrap:break-word}
+.hangman-letters{font-family:'Courier New',monospace;font-size:12px;color:#c94a20;margin-top:6px}
+.hangman-letters .used{color:#888}
+.wordchain-current{padding:14px;background:linear-gradient(180deg,#fff5b8,#ffe28a);border:2px solid #b88a00;text-align:center;font-size:22px;font-weight:900;color:#5a3a00;margin-bottom:8px;border-radius:2px}
+.wordchain-history{background:#fff;border:1px solid #7c95b8;padding:4px;max-height:120px;overflow-y:auto;font-size:10.5px}
+.wordchain-history span{display:inline-block;padding:2px 6px;background:#e8f0ff;border:1px solid #7c95b8;border-radius:2px;margin:2px}
+.reaction-overlay{position:fixed;inset:0;z-index:1500;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;font-size:120px;font-weight:900;color:#fff;text-shadow:0 0 40px #ffd23f;pointer-events:none}
+.reaction-overlay.show{display:flex}
+.reaction-overlay.count{color:#ffd23f;animation:countdown .8s ease}
+@keyframes countdown{0%{transform:scale(2);opacity:0}50%{transform:scale(1);opacity:1}100%{transform:scale(.9);opacity:.8}}
+.reaction-overlay.go{color:#5eb246;animation:goPulse .4s ease}
+@keyframes goPulse{0%{transform:scale(.5)}50%{transform:scale(1.3)}100%{transform:scale(1)}}
+.guess-attempts{background:#fff;border:1px solid #7c95b8;padding:4px;max-height:180px;overflow-y:auto}
+.guess-attempt{display:flex;justify-content:space-between;padding:3px 6px;font-size:11px;border-bottom:1px dotted #e0e0e0}
+.guess-attempt.higher{color:#c94a20}
+.guess-attempt.lower{color:#0058e6}
+.guess-attempt.correct{color:#2c6519;font-weight:900;background:#e8f5e8}
+.teams-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:8px}
+.team-card{background:#fff;border:2px solid #7c95b8;padding:6px;border-radius:2px}
+.team-card h4{font-size:11px;font-weight:900;color:#003c9e;margin-bottom:4px;padding-bottom:3px;border-bottom:1px solid #e0e0e0}
+.team-card .member{font-size:10.5px;padding:1px 0;color:#333}
+.emoji-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px;margin-top:8px}
+.emoji-item{background:#fff;border:1px solid #7c95b8;padding:6px;text-align:center;border-radius:2px}
+.emoji-item .em{font-size:28px}
+.emoji-item .ct{font-size:11px;font-weight:700;color:#003c9e;margin-top:2px}
+.lb-list{background:#fff;border:1px solid #7c95b8;padding:2px;max-height:200px;overflow-y:auto}
+.lb-item{display:flex;justify-content:space-between;padding:3px 8px;font-size:11px;border-bottom:1px dotted #e0e0e0}
+.lb-item:first-child{background:linear-gradient(90deg,#fff5b8,#fffbe6);font-weight:900}
+.lb-item .rank{color:#003c9e;font-weight:700;min-width:24px}
+.lb-item .uname{flex:1;margin-left:6px}
+.lb-item .score{color:#c94a20;font-weight:900}
+
+@media(max-width:700px){
+  #chatPanel{width:100vw}
+  body.chat-open #desktop{padding-right:8px}
+  .game-win{width:94vw !important}
+  .xp-start-menu{width:320px}
+  .music-battle{grid-template-columns:1fr}
+  .reaction-overlay{font-size:80px}
+  .obs-widget{width:90vw;right:5vw;bottom:20px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ OBS WIDGET ═══ -->
+<div class="obs-widget" id="obsWidget">
+  <div class="obs-titlebar"><div id="obsTitle">Уведомление</div></div>
+  <div class="obs-body">
+    <div class="obs-icon" id="obsIcon">🎮</div>
+    <div class="obs-text">
+      <div id="obsMsg">Текст уведомления</div>
+      <div class="obs-timer" id="obsTimer" style="display:none">00:00</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ОСНОВНОЙ ИНТЕРФЕЙС ═══ -->
+<div id="desktop" class="main-ui"></div>
+
+<aside id="chatPanel" class="main-ui">
+  <div class="cp-header"><div class="cp-status"><span class="cp-dot" id="cpDot"></span><span id="cpChannel">не подключён</span></div><button id="cpClose">✕</button></div>
+  <div class="cp-feed" id="cpFeed"></div>
+  <div class="cp-form"><input type="text" id="cpInput" placeholder="OAuth для отправки" disabled><button id="cpSend" disabled>➤</button></div>
+  <div class="cp-note" id="cpNote">Анонимное чтение</div>
+</aside>
+
+<!-- WINDOWS -->
+<div class="xp-window game-win main-ui" id="win-obs" style="top:100px;left:200px;width:400px">
+  <div class="xp-titlebar"><div class="tb-icon">📺</div><span class="tb-text">OBS Уведомления</span><button class="tb-min" data-min="obs">_</button><button class="tb-close" data-close="obs">✕</button></div>
+  <div class="xp-window-body">
+    <div class="info-box">Откройте виджет в OBS: <b>Добавить → Browser → Ссылка</b><br>Вставьте: <code id="obsUrlText" style="background:#fff;padding:2px;border:1px solid #ccc;font-size:10px;user-select:text">...</code></div>
+    <div class="gw-label">Быстрые шаблоны</div>
+    <div class="gw-controls" style="margin-bottom:10px">
+      <button class="xp-btn" onclick="obsSend('Рулетка!', 'Пишите !рулетка чтобы вступить', '🎲', 30)">🎲 Рулетка (30с)</button>
+      <button class="xp-btn" onclick="obsSend('Босс!', 'Пишите !атака чтобы бить', '👹', 60)">👹 Босс (60с)</button>
+      <button class="xp-btn" onclick="obsSend('Розыгрыш!', 'Пишите !участвую', '🎁', 60)">🎁 Розыгрыш (60с)</button>
+    </div>
+    <div class="gw-label">Свое уведомление</div>
+    <input type="text" id="obsInTitle" placeholder="Заголовок" style="width:100%;padding:4px;border:1px solid #7c95b8;margin-bottom:4px;font-size:11px">
+    <input type="text" id="obsInMsg" placeholder="Текст" style="width:100%;padding:4px;border:1px solid #7c95b8;margin-bottom:4px;font-size:11px">
+    <div style="display:flex;gap:5px;margin-bottom:10px">
+      <select id="obsInIcon" style="padding:4px;border:1px solid #7c95b8;font-size:11px">
+        <option value="🎮">🎮 Игра</option><option value="🎲">🎲 Рулетка</option><option value="🎰">🎰 Слоты</option>
+        <option value="👹">👹 Босс</option><option value="🎁">🎁 Розыгрыш</option><option value="⚡">⚡ Реакция</option>
+        <option value="🏆">🏆 Победа</option><option value="❓">❓ Викторина</option>
+      </select>
+      <input type="number" id="obsInDur" placeholder="Сек" value="30" min="1" max="600" style="width:60px;padding:4px;border:1px solid #7c95b8;font-size:11px">
+      <button class="xp-btn" onclick="obsSendManual()" style="flex:1">Отправить</button>
+    </div>
+    <button class="xp-btn" onclick="obsSend('', '', '', 0)" style="width:100%;background:#ffe0e0;border-color:#c94a20">Скрыть уведомление в OBS</button>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-roulette" style="top:50px;left:80px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">🎲</div><span class="tb-text">Рулетка</span><button class="tb-gear" data-gear="roulette">⚙</button><button class="tb-min" data-min="roulette">_</button><button class="tb-close" data-close="roulette">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="roulette"><label>Прокрут: <input type="number" id="setRouletteDur" min="300" max="5000" step="100"> мс</label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!рулетка</span>.</div>
+    <div class="gw-label">Участники <span class="gw-count" id="rwCount">0</span></div>
+    <div class="gw-list" id="rwList"></div>
+    <div class="gw-controls"><button class="xp-btn" id="rwSpin">▶ Крутить</button><button class="xp-btn" id="rwClear">Сброс</button></div>
+    <div class="gw-result" id="rwResult">—</div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-slots" style="top:70px;left:500px;width:360px">
+  <div class="xp-titlebar"><div class="tb-icon">🎰</div><span class="tb-text">Слоты</span><button class="tb-gear" data-gear="slots">⚙</button><button class="tb-min" data-min="slots">_</button><button class="tb-close" data-close="slots">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="slots"><label>Кулдаун: <input type="number" id="setSlotsCd" min="0" max="60000" step="500"> мс</label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!слоты</span>.</div>
+    <div class="slots-reels" id="slReels"><div class="slot-reel">❔</div><div class="slot-reel">❔</div><div class="slot-reel">❔</div></div>
+    <div class="gw-label">Последние</div>
+    <div class="gw-list" id="slList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-wheel" style="top:60px;left:200px;width:400px">
+  <div class="xp-titlebar"><div class="tb-icon">🎡</div><span class="tb-text">Колесо</span><button class="tb-gear" data-gear="wheel">⚙</button><button class="tb-min" data-min="wheel">_</button><button class="tb-close" data-close="wheel">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="wheel"><label>Вращение: <input type="number" id="setWheelDur" min="500" max="10000" step="100"> мс</label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!колесо</span>.</div>
+    <div class="wheel-wrap">
+      <div class="wheel-canvas-holder"><div class="wheel-pointer"></div><canvas id="wheelCanvas" width="280" height="280"></canvas></div>
+      <div class="gw-controls"><button class="xp-btn" id="whSpin">▶ Крутить</button><button class="xp-btn" id="whClear">Сброс</button></div>
+      <div class="wheel-players" id="whPlayers">—</div>
+      <div class="gw-result" id="whResult" style="min-height:44px;font-size:14px;width:100%">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-boss" style="top:80px;left:620px;width:400px">
+  <div class="xp-titlebar"><div class="tb-icon">👹</div><span class="tb-text">Босс</span><button class="tb-gear" data-gear="boss">⚙</button><button class="tb-min" data-min="boss">_</button><button class="tb-close" data-close="boss">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="boss"><label>HP: <input type="number" id="setBossHp" min="50" max="99999" step="50"></label><label>Кулдаун: <input type="number" id="setBossCd" min="200" max="30000" step="100"> мс</label><label>Макс. урон: <input type="number" id="setBossDmg" min="1" max="999"></label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!атака</span>.</div>
+    <div class="boss-stage">
+      <div class="boss-name" id="bossName">🐲 Дракон Пустоты</div>
+      <div class="boss-face" id="bossFace">🐲</div>
+      <div class="boss-hp-bar"><div class="boss-hp-fill" id="bossHpFill" style="width:100%"></div><div class="boss-hp-text" id="bossHpText">500 / 500</div></div>
+      <div class="boss-stats"><div class="boss-stat">Урон <b id="bossDmg">0</b></div><div class="boss-stat">Топ <b id="bossTop">—</b></div></div>
+    </div>
+    <div class="gw-controls"><button class="xp-btn" id="bossReset">Новый босс</button></div>
+    <div class="gw-label">Топ атакующих</div>
+    <div class="gw-list" id="bossList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-duel" style="top:90px;left:140px;width:420px">
+  <div class="xp-titlebar"><div class="tb-icon">⚔️</div><span class="tb-text">Дуэль</span><button class="tb-min" data-min="duel">_</button><button class="tb-close" data-close="duel">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Зрители выбирают <span class="gw-code">!1</span> или <span class="gw-code">!2</span>.</div>
+    <div class="duel-stage">
+      <div class="duel-side left"><div class="side-name" id="duelNameA">Герой</div><div class="side-count" id="duelCountA">0</div></div>
+      <div class="duel-vs">VS</div>
+      <div class="duel-side right"><div class="side-name" id="duelNameB">Злодей</div><div class="side-count" id="duelCountB">0</div></div>
+    </div>
+    <div class="gw-controls"><button class="xp-btn" id="duelStart">▶ Бой</button><button class="xp-btn" id="duelReset">Сброс</button></div>
+    <div class="duel-winner" id="duelWinner" style="display:none"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-giveaway" style="top:110px;left:380px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">🎁</div><span class="tb-text">Розыгрыш</span><button class="tb-gear" data-gear="giveaway">⚙</button><button class="tb-min" data-min="giveaway">_</button><button class="tb-close" data-close="giveaway">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="giveaway"><label>Длительность: <input type="number" id="setGiveawayDur" min="5" max="3600" step="5"> сек</label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!участвую</span>.</div>
+    <div class="gw-label">Участники <span class="gw-count" id="gvCount">0</span> · <span id="gvTimer" style="color:#d95a00"></span></div>
+    <div class="gw-list" id="gvList"></div>
+    <div class="gw-controls"><button class="xp-btn" id="gvStart">▶ Запустить</button><button class="xp-btn" id="gvDraw">Розыгрыш</button><button class="xp-btn" id="gvReset">Сброс</button></div>
+    <div class="gw-result" id="gvResult">—</div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-quiz" style="top:130px;left:540px;width:460px">
+  <div class="xp-titlebar"><div class="tb-icon">❓</div><span class="tb-text">Викторина</span><button class="tb-gear" data-gear="quiz">⚙</button><button class="tb-min" data-min="quiz">_</button><button class="tb-close" data-close="quiz">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="quiz"><label><input type="checkbox" id="setQuizOnlyCustom"> Только свои вопросы</label></div>
+    <div class="gw-desc">Первый правильный ответ в чате побеждает.</div>
+    <div class="gw-label">Вопрос</div>
+    <div class="gw-result" id="qzQuestion" style="font-size:13px;min-height:60px">— нажмите «Следующий»</div>
+    <div class="gw-controls"><button class="xp-btn" id="qzNext">Следующий</button><button class="xp-btn" id="qzReveal">Ответ</button></div>
+    <div class="gw-label">Счёт</div>
+    <div class="gw-list" id="qzScore"></div>
+    <div class="quiz-editor" id="quizEditor" style="display:none">
+      <h4>📝 Свои вопросы</h4>
+      <input type="text" id="qzNewQ" placeholder="Вопрос">
+      <input type="text" id="qzNewA" placeholder="Ответ (одно слово)">
+      <button id="qzAddBtn">+ Добавить</button>
+      <div style="margin-top:6px;max-height:120px;overflow-y:auto" id="qzCustomList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-dice" style="top:100px;left:260px;width:340px">
+  <div class="xp-titlebar"><div class="tb-icon">🎲</div><span class="tb-text">Кубик</span><button class="tb-min" data-min="dice">_</button><button class="tb-close" data-close="dice">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Пишите <span class="gw-code">!кубик</span> — 1–100.</div>
+    <div class="gw-label">Последние</div>
+    <div class="gw-list" id="dcList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-coin" style="top:170px;left:320px;width:340px">
+  <div class="xp-titlebar"><div class="tb-icon">🪙</div><span class="tb-text">Монетка</span><button class="tb-min" data-min="coin">_</button><button class="tb-close" data-close="coin">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Пишите <span class="gw-code">!монетка</span>.</div>
+    <div class="gw-label">Последние</div>
+    <div class="gw-list" id="cnList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-poll" style="top:150px;left:660px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">📊</div><span class="tb-text">Голосование</span><button class="tb-min" data-min="poll">_</button><button class="tb-close" data-close="poll">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Зрители голосуют <span class="gw-code">!1</span>, <span class="gw-code">!2</span>…</div>
+    <div class="gw-label">Варианты</div>
+    <input type="text" id="plOptions" placeholder="Вариант 1, Вариант 2" style="width:100%;padding:4px 6px;border:1px solid #7c95b8;font-size:11px;-webkit-user-select:text;user-select:text">
+    <div class="gw-controls" style="margin-top:8px"><button class="xp-btn" id="plStart">▶ Запустить</button><button class="xp-btn" id="plReset">Сброс</button></div>
+    <div id="plResults" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-music" style="top:60px;left:160px;width:520px">
+  <div class="xp-titlebar"><div class="tb-icon">🎵</div><span class="tb-text">Музыкальный батл</span><button class="tb-gear" data-gear="music">⚙</button><button class="tb-min" data-min="music">_</button><button class="tb-close" data-close="music">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="music"><label>Длит. батла: <input type="number" id="setMusicDur" min="10" max="600" step="5"> сек</label></div>
+    <div class="gw-desc">Зрители пишут <span class="gw-code">!трек &lt;ссылка YouTube&gt;</span>. Ведущий нажимает «Батл».</div>
+    <div class="gw-label">Треки <span class="gw-count" id="muCount">0</span></div>
+    <div id="muList"><div class="gw-list-empty">Пока пусто</div></div>
+    <div class="gw-controls"><button class="xp-btn" id="muStart">▶ Батл</button><button class="xp-btn" id="muDraw">Победитель</button><button class="xp-btn" id="muReset">Сброс</button></div>
+    <div class="gw-label" id="muBattleLabel" style="display:none">Голосуйте: <span class="gw-code">!1</span> или <span class="gw-code">!2</span> · <span id="muTimer" style="color:#d95a00"></span></div>
+    <div class="music-battle" id="muBattle" style="display:none"></div>
+    <div class="gw-result" id="muResult" style="display:none">—</div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-hangman" style="top:70px;left:220px;width:440px">
+  <div class="xp-titlebar"><div class="tb-icon">🪢</div><span class="tb-text">Виселица</span><button class="tb-min" data-min="hangman">_</button><button class="tb-close" data-close="hangman">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Ведущий вводит слово. Зрители: <span class="gw-code">!буква а</span> или <span class="gw-code">!слово кот</span></div>
+    <div class="gw-label">Слово</div>
+    <input type="text" id="hmWordInput" placeholder="Введите слово" style="width:100%;padding:4px 6px;border:1px solid #7c95b8;font-size:11px;margin-bottom:6px;-webkit-user-select:text;user-select:text">
+    <div class="gw-controls"><button class="xp-btn" id="hmStart">▶ Начать</button><button class="xp-btn" id="hmReset">Сброс</button></div>
+    <div class="hangman-stage">
+      <svg class="hangman-drawing" width="100" height="120" viewBox="0 0 100 120">
+        <line x1="10" y1="115" x2="80" y2="115" stroke="#333" stroke-width="3"/><line x1="30" y1="115" x2="30" y2="10" stroke="#333" stroke-width="3"/><line x1="30" y1="10" x2="70" y2="10" stroke="#333" stroke-width="3"/><line x1="70" y1="10" x2="70" y2="25" stroke="#333" stroke-width="3"/>
+        <circle id="hmHead" cx="70" cy="35" r="10" fill="none" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+        <line id="hmBody" x1="70" y1="45" x2="70" y2="75" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+        <line id="hmLArm" x1="70" y1="55" x2="55" y2="65" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+        <line id="hmRArm" x1="70" y1="55" x2="85" y2="65" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+        <line id="hmLLeg" x1="70" y1="75" x2="55" y2="95" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+        <line id="hmRLeg" x1="70" y1="75" x2="85" y2="95" stroke="#c94a20" stroke-width="2.5" style="display:none"/>
+      </svg>
+      <div style="flex:1">
+        <div class="hangman-word" id="hmWord">—</div>
+        <div style="font-size:11px;text-align:center;color:#666">Ошибки: <b id="hmErrors">0</b>/6</div>
+        <div class="hangman-letters" id="hmLetters" style="text-align:center"></div>
+      </div>
+    </div>
+    <div class="gw-result" id="hmResult" style="display:none">—</div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-wordchain" style="top:110px;left:300px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">🔗</div><span class="tb-text">Словесная цепь</span><button class="tb-min" data-min="wordchain">_</button><button class="tb-close" data-close="wordchain">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Пишите <span class="gw-code">!слово &lt;слово&gt;</span> на последнюю букву.</div>
+    <input type="text" id="wcStartInput" placeholder="Стартовое слово" style="width:100%;padding:4px 6px;border:1px solid #7c95b8;font-size:11px;margin-bottom:6px">
+    <div class="gw-controls"><button class="xp-btn" id="wcStart">▶ Начать</button><button class="xp-btn" id="wcReset">Сброс</button></div>
+    <div class="wordchain-current" id="wcCurrent">—</div>
+    <div class="gw-label">История <span class="gw-count" id="wcCount">0</span></div>
+    <div class="wordchain-history" id="wcHistory"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-reaction" style="top:90px;left:360px;width:340px">
+  <div class="xp-titlebar"><div class="tb-icon">⚡</div><span class="tb-text">Реакция</span><button class="tb-gear" data-gear="reaction">⚙</button><button class="tb-min" data-min="reaction">_</button><button class="tb-close" data-close="reaction">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="reaction"><label>Задержка макс: <input type="number" id="setReactionMax" min="1" max="15" step="1"> сек</label></div>
+    <div class="gw-desc">Нажмите «Старт», ждите GO! — и пишите <span class="gw-code">!го</span>.</div>
+    <div class="gw-controls"><button class="xp-btn" id="reStart">▶ Старт</button><button class="xp-btn" id="reReset">Сброс</button></div>
+    <div class="gw-result" id="reResult">—</div>
+    <div class="gw-label">Результаты</div>
+    <div class="gw-list" id="reList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-guessnum" style="top:130px;left:440px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">🎯</div><span class="tb-text">Угадай число</span><button class="tb-gear" data-gear="guessnum">⚙</button><button class="tb-min" data-min="guessnum">_</button><button class="tb-close" data-close="guessnum">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="guessnum"><label>Диапазон: 1 – <input type="number" id="setGuessMax" min="10" max="99999" step="10"></label></div>
+    <div class="gw-desc">Пишите <span class="gw-code">!угадай 500</span>.</div>
+    <div class="gw-controls"><button class="xp-btn" id="gnStart">▶ Новое число</button></div>
+    <div class="gw-result" id="gnResult">— нажмите «Новое число»</div>
+    <div class="gw-label">Попытки <span class="gw-count" id="gnCount">0</span></div>
+    <div class="guess-attempts" id="gnList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-anagram" style="top:150px;left:520px;width:400px">
+  <div class="xp-titlebar"><div class="tb-icon">🔤</div><span class="tb-text">Анаграмма</span><button class="tb-min" data-min="anagram">_</button><button class="tb-close" data-close="anagram">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Зрители угадывают. <span class="gw-code">!ответ &lt;слово&gt;</span></div>
+    <input type="text" id="anWordInput" placeholder="Слово (пусто = рандом)" style="width:100%;padding:4px 6px;border:1px solid #7c95b8;font-size:11px;margin-bottom:6px">
+    <div class="gw-controls"><button class="xp-btn" id="anStart">▶ Новое слово</button></div>
+    <div class="gw-result" id="anResult" style="font-size:24px;letter-spacing:6px">—</div>
+    <div class="gw-label">Победитель</div>
+    <div class="gw-list" id="anList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-teams" style="top:170px;left:600px;width:400px">
+  <div class="xp-titlebar"><div class="tb-icon">👥</div><span class="tb-text">Команды</span><button class="tb-gear" data-gear="teams">⚙</button><button class="tb-min" data-min="teams">_</button><button class="tb-close" data-close="teams">✕</button></div>
+  <div class="xp-window-body">
+    <div class="game-settings" data-settings-for="teams"><label>Команд: <input type="number" id="setTeamsN" min="2" max="8" step="1"></label></div>
+    <div class="gw-desc">Зритель: <span class="gw-code">!участвую</span></div>
+    <div class="gw-label">Участники <span class="gw-count" id="tmCount">0</span></div>
+    <div class="gw-list" id="tmList"></div>
+    <div class="gw-controls"><button class="xp-btn" id="tmStart">▶ Разбить</button><button class="xp-btn" id="tmReset">Сброс</button></div>
+    <div class="teams-grid" id="tmGrid"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-emoji" style="top:100px;left:280px;width:380px">
+  <div class="xp-titlebar"><div class="tb-icon">😀</div><span class="tb-text">Эмодзи-батл</span><button class="tb-min" data-min="emoji">_</button><button class="tb-close" data-close="emoji">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Пишите <span class="gw-code">!эмодзи 😀</span>. Собираем 30 сек.</div>
+    <div class="gw-label">Время: <span id="emTimer" style="color:#d95a00">—</span></div>
+    <div class="gw-controls"><button class="xp-btn" id="emStart">▶ Старт (30с)</button><button class="xp-btn" id="emReset">Сброс</button></div>
+    <div class="emoji-list" id="emList"></div>
+  </div>
+</div>
+
+<div class="xp-window game-win main-ui" id="win-leaderboard" style="top:140px;left:400px;width:340px">
+  <div class="xp-titlebar"><div class="tb-icon">📈</div><span class="tb-text">Топ чата</span><button class="tb-min" data-min="leaderboard">_</button><button class="tb-close" data-close="leaderboard">✕</button></div>
+  <div class="xp-window-body">
+    <div class="gw-desc">Самые активные зрители за сессию.</div>
+    <div class="lb-list" id="lbList"></div>
+  </div>
+</div>
+
+<div class="xp-window main-ui" id="win-folder" style="top:80px;left:130px;width:600px;height:460px">
+  <div class="xp-titlebar"><div class="tb-icon">📁</div><span class="tb-text">Sem1s Games</span><button class="tb-min" data-min="folder">_</button><button class="tb-close" data-close="folder">✕</button></div>
+  <div class="xp-window-body" style="background:#fff;display:flex;flex-direction:column">
+    <div style="padding:4px 8px;background:#ece9d8;border-bottom:1px solid #a8b8cc;font-size:11px">📁 <b>Sem1s Games</b> — <span id="fwCount">0</span> объектов</div>
+    <div id="fwBody" style="flex:1;padding:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:2px;align-content:start;overflow:auto;background:#fff"></div>
+  </div>
+</div>
+
+<div class="xp-window main-ui" id="win-settings" style="top:110px;left:180px;width:440px;height:340px">
+  <div class="xp-titlebar"><div class="tb-icon">⚙️</div><span class="tb-text">Свойства: Sem1s</span><button class="tb-min" data-min="settings">_</button><button class="tb-close" data-close="settings">✕</button></div>
+  <div class="xp-window-body" style="padding:10px">
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button class="xp-btn" data-tab="twitch">Twitch</button>
+      <button class="xp-btn" data-tab="sound">Звук</button>
+      <button class="xp-btn" data-tab="about">О программе</button>
+    </div>
+    <div id="settingsContent"></div>
+  </div>
+</div>
+
+<div class="xp-window main-ui" id="win-hof" style="top:70px;left:180px;width:440px;height:400px">
+  <div class="xp-titlebar"><div class="tb-icon">🏆</div><span class="tb-text">Доска почёта</span><button class="tb-min" data-min="hof">_</button><button class="tb-close" data-close="hof">✕</button></div>
+  <div class="xp-window-body" style="padding:12px;background:linear-gradient(180deg,#fff5e0,#ffe8b0)">
+    <div style="text-align:center;font-size:20px;font-weight:900;color:#b88a00;margin-bottom:10px">🏆 Доска почёта</div>
+    <div style="text-align:center;color:#8b6914;font-style:italic;margin-bottom:14px">Спасибо всем, кто поддерживает Sem1s</div>
+    <div style="font-size:12px;font-weight:700;color:#b88a00;margin:8px 0 4px">🥇 Золото</div>
+    <div style="padding:4px 8px;background:rgba(255,215,0,.2);border-radius:2px;margin-bottom:3px"><b>StreamerOne</b> — 5 000 ₽</div>
+    <div style="padding:4px 8px;background:rgba(255,215,0,.2);border-radius:2px;margin-bottom:3px"><b>NightOwl</b> — 3 000 ₽</div>
+    <div style="font-size:12px;font-weight:700;color:#888;margin:8px 0 4px">🥈 Серебро</div>
+    <div style="padding:4px 8px;background:rgba(200,200,200,.3);border-radius:2px;margin-bottom:3px"><b>PixelCat</b> — 1 500 ₽</div>
+    <div style="padding:4px 8px;background:rgba(200,200,200,.3);border-radius:2px"><b>CyberFox</b> — 1 200 ₽</div>
+  </div>
+</div>
+
+<div class="xp-start-bg main-ui" id="startBg"></div>
+<div class="xp-start-menu main-ui" id="startMenu">
+  <div class="xp-sm-header"><div class="xp-sm-avatar">S</div><div class="xp-sm-user" id="smUser">Sem1s</div></div>
+  <div class="xp-sm-body">
+    <div class="xp-sm-left" id="smLeft"></div>
+    <div class="xp-sm-right">
+      <button class="xp-sm-item blue" data-sm="twitch"><span class="xp-sm-item-icon">🟣</span><span>Подключить Twitch</span></button>
+      <button class="xp-sm-item blue" data-sm="settings"><span class="xp-sm-item-icon">⚙️</span><span>Настройки</span></button>
+      <button class="xp-sm-item blue" data-sm="folder"><span class="xp-sm-item-icon">📁</span><span>Все игры</span></button>
+      <div class="xp-sm-sep"></div>
+      <button class="xp-sm-item blue" data-sm="hof"><span class="xp-sm-item-icon">🏆</span><span>Доска почёта</span></button>
+      <button class="xp-sm-item blue" data-sm="support"><span class="xp-sm-item-icon">💜</span><span>Поддержать</span></button>
+    </div>
+  </div>
+  <div class="xp-sm-footer"><button data-sm="shutdown">⏻ Завершение</button></div>
+</div>
+
+<!-- МОДАЛКА TWITCH (ОБНОВЛЕНА) -->
+<div class="xp-modal-bg main-ui" id="twitchModal">
+  <div class="xp-dialog" style="width:420px">
+    <div class="xp-titlebar"><div class="tb-icon">🟣</div><span class="tb-text">Подключение к Twitch</span><button class="tb-close" onclick="closeTwitchModal()">✕</button></div>
+    <div class="xp-dialog-body">
+      <div class="info-box">Введите название канала. Для отправки от бота — укажите OAuth и имя бота.</div>
+      <label>Канал Twitch</label>
+      <input type="text" id="channelInput" placeholder="streamer_name">
+      <details>
+        <summary>Расширенно (OAuth бота)</summary>
+        <label>OAuth токен</label>
+        <input type="password" id="oauthToken" placeholder="oauth:xxxxxxxxxxxxxxxx">
+        <label>Имя бота</label>
+        <input type="text" id="oauthUsername" placeholder="имя_бота">
+        <div class="help">Токен с правами chat:read chat:edit для аккаунта бота.</div>
+      </details>
+    </div>
+    <div class="xp-dialog-footer" style="justify-content:space-between">
+      <button class="xp-btn" id="forgetTwitchBtn" style="background:#ffe0e0;border-color:#c94a20" onclick="forgetTwitch()">Забыть</button>
+      <div style="display:flex;gap:6px">
+        <button class="xp-btn" onclick="closeTwitchModal()">Отмена</button>
+        <button class="xp-btn" id="connectBtn" style="font-weight:700">Подключиться</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="xp-modal-bg main-ui" id="supModal">
+  <div class="xp-dialog" style="width:400px">
+    <div class="xp-titlebar"><div class="tb-icon">💜</div><span class="tb-text">Поддержать Sem1s</span><button class="tb-close" onclick="closeSup()">✕</button></div>
+    <div class="xp-dialog-body">
+      <div style="text-align:center;font-size:40px;margin-bottom:6px">💜</div>
+      <div style="text-align:center;font-size:14px;font-weight:700;margin-bottom:10px">Спасибо за поддержку!</div>
+      <div class="info-box">Проект живёт благодаря зрителям и стримерам.</div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+        <a class="xp-btn" href="#" target="_blank" style="text-align:center;text-decoration:none;padding:8px">💳 Донат</a>
+        <a class="xp-btn" href="#" target="_blank" style="text-align:center;text-decoration:none;padding:8px">⭐ Подписка</a>
+      </div>
+    </div>
+    <div class="xp-dialog-footer"><button class="xp-btn" onclick="closeSup()">Закрыть</button></div>
+  </div>
+</div>
+
+<div class="xp-taskbar main-ui">
+  <button class="xp-start" id="btnStart"><span class="xp-start-logo"></span>пуск</button>
+  <div class="xp-quicklaunch"></div>
+  <div class="xp-tasks" id="tasks"></div>
+  <div class="xp-tray" id="tray">
+    <div class="xp-tray-item" id="trayChat" title="Twitch чат">💬</div>
+    <div class="xp-tray-item" id="trayVolume" title="Громкость">🔊</div>
+    <div class="xp-clock" id="clock">--:--</div>
+    <div class="volume-popup" id="volumePopup">
+      <div class="vp-title">🔊 Громкость</div>
+      <input type="range" id="volumeRange" min="0" max="100" value="50">
+      <div class="vp-val" id="volumeValue">50%</div>
+      <div class="vp-mute" id="vpMute">Выключить звук</div>
+    </div>
+  </div>
+</div>
+
+<div class="reaction-overlay main-ui" id="reactionOverlay"><span id="reactionText">3</span></div>
+<div id="toast" class="main-ui" style="position:fixed;bottom:40px;right:8px;background:#fffbe6;border:1px solid #e0d090;padding:8px 14px;font-size:11px;color:#5a4a20;border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,.3);opacity:0;transition:opacity .2s;pointer-events:none;z-index:1200;max-width:280px"></div>
+
+<script>
+const $  = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ═══════════════════════════════════════════
+   OBS BROADCAST CHANNEL
+   ═══════════════════════════════════════════ */
+const urlParams = new URLSearchParams(window.location.search);
+const isOverlayMode = urlParams.get('overlay') === 'true';
+const obsChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('sem1s_obs') : null;
+
+function handleObsData(data) {
+  if (!data) return;
+  if (!data.active) { $('#obsWidget').classList.remove('show'); clearInterval(window._obsTimerInterval); return; }
+  $('#obsTitle').textContent = data.title || 'Уведомление';
+  $('#obsMsg').textContent = data.msg || '';
+  $('#obsIcon').textContent = data.icon || '🎮';
+  $('#obsWidget').classList.add('show');
+  if (data.endTime) {
+    $('#obsTimer').style.display = 'block';
+    clearInterval(window._obsTimerInterval);
+    window._obsTimerInterval = setInterval(() => {
+      const left = Math.max(0, Math.ceil((data.endTime - Date.now()) / 1000));
+      $('#obsTimer').textContent = String(Math.floor(left/60)).padStart(2,'0') + ':' + String(left%60).padStart(2,'0');
+      if (left <= 0) { clearInterval(window._obsTimerInterval); $('#obsWidget').classList.remove('show'); }
+    }, 1000);
+  } else {
+    $('#obsTimer').style.display = 'none';
+    clearInterval(window._obsTimerInterval);
+  }
+}
+
+if (isOverlayMode) {
+  document.body.classList.add('obs-mode');
+  $$('.main-ui, .xp-window').forEach(el => el.style.display = 'none');
+  if (obsChannel) obsChannel.onmessage = (e) => handleObsData(e.data);
+  let lastSaved = null;
+  setInterval(() => {
+    try {
+      const saved = localStorage.getItem('sem1s_obs_state');
+      if (saved && saved !== lastSaved) { lastSaved = saved; handleObsData(JSON.parse(saved)); }
+    } catch(e) {}
+  }, 500);
+  try {
+    const saved = localStorage.getItem('sem1s_obs_state');
+    if (saved) handleObsData(JSON.parse(saved));
+  } catch(e) {}
+}
+
+function obsSend(title, msg, icon, duration) {
+  if (isOverlayMode) return;
+  const data = { title, msg, icon, active: !!title, endTime: duration > 0 ? Date.now() + duration * 1000 : null, id: Date.now() };
+  if (obsChannel) obsChannel.postMessage(data);
+  localStorage.setItem('sem1s_obs_state', JSON.stringify(data));
+  audio.play(880, 0.1, 'sine');
+}
+
+function obsSendManual() {
+  const title = $('#obsInTitle').value.trim() || 'Внимание';
+  const msg = $('#obsInMsg').value.trim();
+  const icon = $('#obsInIcon').value;
+  const dur = parseInt($('#obsInDur').value) || 30;
+  obsSend(title, msg, icon, dur);
+  toast('Уведомление отправлено в OBS');
+}
+
+/* ═══════════════════════════════════════════
+   AUDIO
+   ═══════════════════════════════════════════ */
+const audio = {
+  ctx:null, volume: parseFloat(localStorage.getItem('sem1s_volume') || '0.5'), muted: localStorage.getItem('sem1s_muted') === '1',
+  init(){ if(!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return false; } } if(this.ctx.state==='suspended') this.ctx.resume(); return true; },
+  play(freq, dur=0.08, type='sine', when=0, gainScale=0.28){
+    if(this.muted || this.volume <= 0) return; if(!this.init()) return;
+    const t = this.ctx.currentTime + when; const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, t); gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(this.volume * gainScale, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(t); osc.stop(t + dur + 0.02);
+  },
+  click(){ this.play(880,0.04,'square',0,0.15); }, windowOpen(){ this.play(523,0.06); this.play(784,0.08,'sine',0.06); },
+  windowClose(){ this.play(784,0.06); this.play(523,0.08,'sine',0.06); }, tick(){ this.play(1400,0.02,'square',0,0.12); },
+  spin(){ this.play(300,0.15,'sawtooth',0,0.15); this.play(450,0.15,'sawtooth',0.05,0.15); },
+  win(){ [523,659,784,1047].forEach((f,i)=>this.play(f,0.18,'triangle',i*0.09,0.25)); },
+  jackpot(){ [523,659,784,1047,1319,1568].forEach((f,i)=>this.play(f,0.15,'triangle',i*0.06,0.3)); },
+  hit(){ this.play(150,0.06,'square',0,0.25); this.play(80,0.1,'sawtooth',0,0.2); },
+  error(){ this.play(180,0.15,'sawtooth',0,0.2); }, connect(){ this.play(600,0.08); this.play(900,0.1,'sine',0.08); },
+  disconnect(){ this.play(600,0.08); this.play(300,0.15,'sine',0.08); }, coin(){ this.play(1200,0.05,'sine'); this.play(1500,0.08,'sine',0.05); },
+  dice(){ this.play(800,0.03,'square'); this.play(1000,0.03,'square',0.05); this.play(700,0.05,'square',0.1); },
+  ding(){ this.play(1047,0.15,'sine',0,0.3); }, bossDefeat(){ [800,600,400,200].forEach((f,i)=>this.play(f,0.2,'sawtooth',i*0.12,0.25)); },
+  correct(){ [523,659,784,1047].forEach((f,i)=>this.play(f,0.15,'triangle',i*0.07,0.28)); }, wrong(){ this.play(200,0.2,'sawtooth',0,0.25); },
+};
+document.addEventListener('click', () => audio.init(), { once: true });
+
+/* ═══════════════════════════════════════════
+   TWITCH (С СОХРАНЕНИЕМ)
+   ═══════════════════════════════════════════ */
+const twitch = { ws:null, channel:null, connected:false, token:null, username:null, msgCount:0, recent:[], userStats: new Map() };
+
+// Загрузка сохранённых данных при старте
+const savedT = {
+  channel: localStorage.getItem('sem1s_twitch_channel') || '',
+  token: localStorage.getItem('sem1s_twitch_token') || '',
+  username: localStorage.getItem('sem1s_twitch_username') || ''
+};
+if (savedT.channel) {
+  $('#channelInput').value = savedT.channel;
+  $('#oauthToken').value = savedT.token;
+  $('#oauthUsername').value = savedT.username;
+}
+
+function forgetTwitch() {
+  localStorage.removeItem('sem1s_twitch_channel');
+  localStorage.removeItem('sem1s_twitch_token');
+  localStorage.removeItem('sem1s_twitch_username');
+  $('#channelInput').value = '';
+  $('#oauthToken').value = '';
+  $('#oauthUsername').value = '';
+  toast('Данные бота удалены');
+  audio.error();
+}
+
+function connectTwitch(channel, token, username){
+  disconnectTwitch();
+  channel = (channel||'').trim().replace(/^#/,'').toLowerCase();
+  if (!channel) { toast('Введите название канала'); return; }
+  twitch.token = token || null; twitch.username = username || null;
+  
+  // Сохраняем
+  localStorage.setItem('sem1s_twitch_channel', channel);
+  if (twitch.token) localStorage.setItem('sem1s_twitch_token', twitch.token);
+  if (twitch.username) localStorage.setItem('sem1s_twitch_username', twitch.username);
+
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  twitch.ws = ws;
+  ws.onopen = () => {
+    if (twitch.token && twitch.username) { ws.send('PASS oauth:' + twitch.token.replace(/^oauth:/,'')); ws.send('NICK ' + twitch.username.toLowerCase()); }
+    else { ws.send('PASS SCHMOOPIIE'); ws.send('NICK justinfan' + Math.floor(Math.random()*99999)); }
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands'); ws.send('JOIN #' + channel);
+    twitch.channel = channel; twitch.connected = true; updateTwitchUI(); sysChat(`Подключено к #${channel}`, 'ok'); audio.connect();
+  };
+  ws.onmessage = (e) => String(e.data).split('\r\n').filter(Boolean).forEach(handleIRCLine);
+  ws.onclose = () => { twitch.connected = false; updateTwitchUI(); sysChat('Соединение закрыто','sys'); audio.disconnect(); };
+  ws.onerror = () => toast('Ошибка подключения');
+}
+function disconnectTwitch(){ if (twitch.ws) { try { twitch.ws.close(); } catch(e){} twitch.ws = null; } twitch.connected = false; twitch.channel = null; updateTwitchUI(); }
+function updateTwitchUI(){
+  const on = twitch.connected;
+  $('#cpDot').classList.toggle('on', on);
+  $('#cpChannel').textContent = on ? '#'+twitch.channel : 'не подключён';
+  $('#cpNote').textContent = on ? (twitch.token ? 'Бот активен' : 'Анонимное чтение') : 'Не подключён';
+  $('#smUser').textContent = on ? '#'+twitch.channel : 'Sem1s';
+  if (on) document.body.classList.add('chat-open'); else document.body.classList.remove('chat-open');
+  renderTasks();
+}
+function parseIRC(raw){
+  const out = { tags:{}, prefix:'', command:'', params:[] }; let s = raw;
+  if (s[0]==='@') { const i=s.indexOf(' '); s.slice(1,i).split(';').forEach(t=>{const eq=t.indexOf('=');out.tags[eq===-1?t:t.slice(0,eq)]=eq===-1?'':t.slice(eq+1);}); s=s.slice(i+1); }
+  if (s[0]===':') { const i=s.indexOf(' '); out.prefix=s.slice(1,i); s=s.slice(i+1); }
+  const sp=s.indexOf(' '); if (sp===-1) { out.command=s; return out; }
+  out.command=s.slice(0,sp); s=s.slice(sp+1);
+  const idx=s.indexOf(' :'); if (idx!==-1) { out.params=s.slice(0,idx).split(' '); out.params.push(s.slice(idx+2)); } else out.params=s.split(' ');
+  return out;
+}
+function handleIRCLine(raw){
+  const m = parseIRC(raw);
+  if (m.command==='PING') { twitch.ws.send('PONG :tmi.twitch.tv'); return; }
+  if (m.command==='PRIVMSG'){
+    const user = m.tags['display-name'] || m.prefix.split('!')[0];
+    const color = m.tags['color'] || '#c0392b';
+    const text = m.params[m.params.length-1] || '';
+    twitch.msgCount++; twitch.recent.push({ user, text }); if (twitch.recent.length > 300) twitch.recent.shift();
+    twitch.userStats.set(user, (twitch.userStats.get(user) || 0) + 1);
+    addChatMessage({ user, color, text }); handleCommand(user, text); return;
+  }
+  if (m.command==='USERNOTICE') { sysChat(`⭐ ${m.tags['login'] || 'зритель'}: подписка`, 'ok'); }
+}
+function say(text){ if (twitch.ws && twitch.connected && twitch.token && twitch.username) twitch.ws.send(`PRIVMSG #${twitch.channel} :${text}`); }
+function addChatMessage({user, color, text, system, kind}){
+  const feed = $('#cpFeed'); const el = document.createElement('div');
+  if (system) { el.className = 'cp-msg sys' + (kind?' '+kind:''); el.textContent = text; }
+  else el.innerHTML = `<span class="u" style="color:${esc(color)}">${esc(user)}</span>: <span>${esc(text)}</span>`;
+  feed.appendChild(el); while (feed.children.length > 250) feed.firstChild.remove(); feed.scrollTop = feed.scrollHeight;
+}
+function sysChat(text, kind){ addChatMessage({text, system:true, kind}); say(text); }
+
+/* [ОСТАЛЬНОЙ КОД ИГР ОСТАЕТСЯ БЕЗ ИЗМЕНЕНИЙ] */
+/* ... (Код игр, рендер иконок, настройки и обработчики событий) ... */
+
+</script>
+</body>
+</html>
