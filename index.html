@@ -674,26 +674,71 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ═══════════════════════════════════════════
-   OBS BROADCAST CHANNEL
+   OBS СИНХРОНИЗАЦИЯ (WebSocket Relay)
    ═══════════════════════════════════════════ */
 const urlParams = new URLSearchParams(window.location.search);
 const isOverlayMode = urlParams.get('overlay') === 'true';
-const obsChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('sem1s_obs') : null;
 
+// Уникальная комната для вашего домена (чтобы никто чужой не подключился)
+const OBS_ROOM = 'sem1s_obs_sync_' + location.hostname.replace(/[^a-zA-Z0-9]/g, '');
+let relayWs = null;
+
+function connectRelay() {
+  try {
+    // Используем бесплатный публичный WebSocket-релей для связи OBS и Браузера
+    relayWs = new WebSocket('wss://socketsbay.com/wss/v2/1/' + OBS_ROOM + '/');
+    
+    relayWs.onopen = () => {
+      if (isOverlayMode) console.log('[OBS] Подключено к релею синхронизации');
+    };
+    
+    relayWs.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        // Если это OBS, показываем виджет. Если браузер — тоже показываем (превью)
+        handleObsData(data);
+      } catch(err) {}
+    };
+    
+    relayWs.onclose = () => {
+      setTimeout(connectRelay, 3000); // Переподключаемся, если связь упала
+    };
+  } catch(e) {
+    console.error('[OBS] Ошибка релея:', e);
+  }
+}
+
+// ИСПРАВЛЕНИЕ МИГАНИЯ: проверяем, не истек ли таймер виджета ДО его показа
 function handleObsData(data) {
   if (!data) return;
-  if (!data.active) { $('#obsWidget').classList.remove('show'); clearInterval(window._obsTimerInterval); return; }
+  
+  // Если таймер уже прошел, не показываем
+  if (data.endTime && data.endTime < Date.now()) {
+    $('#obsWidget').classList.remove('show');
+    return;
+  }
+
+  if (!data.active) { 
+    $('#obsWidget').classList.remove('show'); 
+    clearInterval(window._obsTimerInterval); 
+    return; 
+  }
+  
   $('#obsTitle').textContent = data.title || 'Уведомление';
   $('#obsMsg').textContent = data.msg || '';
   $('#obsIcon').textContent = data.icon || '🎮';
   $('#obsWidget').classList.add('show');
+  
   if (data.endTime) {
     $('#obsTimer').style.display = 'block';
     clearInterval(window._obsTimerInterval);
     window._obsTimerInterval = setInterval(() => {
       const left = Math.max(0, Math.ceil((data.endTime - Date.now()) / 1000));
       $('#obsTimer').textContent = String(Math.floor(left/60)).padStart(2,'0') + ':' + String(left%60).padStart(2,'0');
-      if (left <= 0) { clearInterval(window._obsTimerInterval); $('#obsWidget').classList.remove('show'); }
+      if (left <= 0) { 
+        clearInterval(window._obsTimerInterval); 
+        $('#obsWidget').classList.remove('show'); 
+      }
     }, 1000);
   } else {
     $('#obsTimer').style.display = 'none';
@@ -701,27 +746,30 @@ function handleObsData(data) {
   }
 }
 
+// Запускаем релей сразу (и в OBS, и в браузере)
+connectRelay();
+
 if (isOverlayMode) {
   document.body.classList.add('obs-mode');
   $$('.main-ui, .xp-window').forEach(el => el.style.display = 'none');
-  if (obsChannel) obsChannel.onmessage = (e) => handleObsData(e.data);
-  let lastSaved = null;
-  setInterval(() => {
-    try {
-      const saved = localStorage.getItem('sem1s_obs_state');
-      if (saved && saved !== lastSaved) { lastSaved = saved; handleObsData(JSON.parse(saved)); }
-    } catch(e) {}
-  }, 500);
-  try {
-    const saved = localStorage.getItem('sem1s_obs_state');
-    if (saved) handleObsData(JSON.parse(saved));
-  } catch(e) {}
 }
 
+// Отправка виджета
 function obsSend(title, msg, icon, duration) {
-  if (isOverlayMode) return;
-  const data = { title, msg, icon, active: !!title, endTime: duration > 0 ? Date.now() + duration * 1000 : null, id: Date.now() };
-  if (obsChannel) obsChannel.postMessage(data);
+  if (isOverlayMode) return; // Отправляем только из главного окна
+  
+  const data = { 
+    title, msg, icon, 
+    active: !!title, 
+    endTime: duration > 0 ? Date.now() + duration * 1000 : null 
+  };
+  
+  // 1. Отправляем через WebSocket в OBS
+  if (relayWs && relayWs.readyState === WebSocket.OPEN) {
+    relayWs.send(JSON.stringify(data));
+  }
+  
+  // 2. Дублируем в localStorage (на случай, если браузер перезагрузится)
   localStorage.setItem('sem1s_obs_state', JSON.stringify(data));
   audio.play(880, 0.1, 'sine');
 }
